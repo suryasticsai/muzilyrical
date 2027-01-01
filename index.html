@@ -582,7 +582,11 @@ function toast(msg, type = 'info') {
   setTimeout(() => toastEl.classList.remove('show'), 3000);
 }
 
+let lastNotifyText = '', lastNotifyAt = 0;
 function notify(msg, type = 'info', closable = true) {
+  const now = Date.now();
+  if (msg === lastNotifyText && now - lastNotifyAt < 4000) return; // dedupe identical bursts
+  lastNotifyText = msg; lastNotifyAt = now;
   const id = 'n' + (++notifyId);
   const box = document.createElement('div');
   box.id = id;
@@ -593,6 +597,7 @@ function notify(msg, type = 'info', closable = true) {
     ${closable ? '<button class="notify-close" onclick="document.getElementById(\'' + id + '\').remove()">✕</button>' : ''}
   `;
   notifyContainer.appendChild(box);
+  while (notifyContainer.children.length > 3) notifyContainer.firstElementChild?.remove();
   setTimeout(() => { if (document.getElementById(id)) document.getElementById(id).remove(); }, 8000);
 }
 
@@ -758,7 +763,11 @@ async function handleDownload(song) {
   songs = await loadSongs();
   renderSongs();
   refreshStudioSelect();
-  if (!res.ok) notify(`❌ <b>${escapeHtml(song.title || song.uuid)}</b> fetch failed.<br><small>Tap <b>Upload MP3/M4A</b> on the card to add the file manually.</small>`, 'error', true);
+  if (res.ok) {
+    notify(`✅ <b>${escapeHtml(res.song?.title || song.title || song.uuid)}</b> ready — tap <b>Open in Studio</b>.`, 'success', true);
+  } else {
+    notify(`❌ ${escapeHtml(res.error)}<br><small>Tap <b>Upload MP3/M4A</b> on the card, or save it via Actions → Fetch song metadata first, then load it from the repo library.</small>`, 'error', true);
+  }
 }
 async function handleImport(song) {
   const input = document.createElement('input');
@@ -902,45 +911,77 @@ async function refreshRepoLibrary() {
 }
 $('#btnRefreshRepo')?.addEventListener('click', refreshRepoLibrary);
 
+let repoTreeCache = null;
+async function fetchRepoTree() {
+  if (repoTreeCache) return repoTreeCache;
+  const res = await fetch('https://api.github.com/repos/suryasticsai/muzilyrical/git/trees/main?recursive=1');
+  if (!res.ok) throw new Error('GitHub API HTTP ' + res.status);
+  repoTreeCache = (await res.json()).tree || [];
+  return repoTreeCache;
+}
+function repoRecordsFromTree(tree) {
+  const metas = tree.filter(t => t.path.startsWith('library/') && t.path.endsWith('/metadata.json'));
+  return metas.map(m => {
+    const dir = m.path.slice(0, -'/metadata.json'.length);
+    return {
+      dir, metaPath: m.path,
+      audios: tree.filter(t => t.path.startsWith(dir + '/') && (t.path.endsWith('.m4a') || t.path.endsWith('.mp3'))).map(t => t.path),
+      cover: tree.some(t => t.path === dir + '/cover.jpg') ? dir + '/cover.jpg' : null
+    };
+  });
+}
+async function findRepoRecordByUuid(uuid) {
+  const rawBase = 'https://raw.githubusercontent.com/suryasticsai/muzilyrical/main/';
+  const recs = repoRecordsFromTree(await fetchRepoTree());
+  repoLibraryFiles = recs;
+  for (const rec of recs) {
+    try {
+      const meta = await (await fetch(rawBase + encPath(rec.metaPath))).json();
+      if (meta.id && meta.id.toLowerCase() === String(uuid).toLowerCase()) return rec;
+    } catch (_) {}
+  }
+  return null;
+}
+/* Load one repo record (decrypted audio + metadata) into the library and Studio fields. Returns the song. */
+async function loadRepoRecord(rec) {
+  const rawBase = 'https://raw.githubusercontent.com/suryasticsai/muzilyrical/main/';
+  const meta = await (await fetch(rawBase + encPath(rec.metaPath))).json();
+  let blob = null;
+  if (rec.audios.length) { const ar = await fetch(rawBase + encPath(rec.audios[0])); if (ar.ok) blob = await ar.blob(); }
+  if (!blob) throw new Error('Found metadata in repo but no playable audio file yet — re-run Fetch song metadata with Download audio ON.');
+  let song = meta.id ? songs.find(s => s.uuid === meta.id) : null;
+  if (!song) {
+    song = await addSong({ uuid: meta.id || ('repo_' + Date.now()), title: meta.title || 'Untitled', author: meta.author_handle || config.author, status: 'pending', source: 'repo-library' });
+  }
+  const fname = (rec.audios[0] || 'song.m4a').split('/').pop();
+  await importMp3File(song.id, new File([blob], fname, { type: blob.type || 'audio/mp4' }));
+  await updateSong(song.id, {
+    title: meta.title || song.title, handle: meta.author_handle || null,
+    description: meta.description || null, displayTags: meta.display_tags || null,
+    duration: meta.duration || 0, createdAt: meta.created_at || null,
+    modelVersion: meta.model_version || null, modelName: meta.model_name || null,
+    playCount: meta.play_count ?? null, upvoteCount: meta.upvote_count ?? null,
+    coverUrl: meta.image_large_url || null,
+    lyricsRaw: meta.lyrics || null, lyricsSource: meta.lyrics ? 'repo-metadata' : null,
+    lines: []
+  }).catch(() => {});
+  songs = await loadSongs(); renderSongs(); refreshStudioSelect();
+  $('#vidTitle').value = meta.title || '';
+  $('#vidArtist').value = meta.author_handle || '';
+  if (meta.lyrics) $('#studioLyricsInput').value = meta.lyrics;
+  if (rec.cover) {
+    const cr = await fetch(rawBase + encPath(rec.cover)).catch(() => null);
+    if (cr && cr.ok) { const cb = await cr.blob(); await Studio.setCoverBlob(cb); await Exporter.setCover(cb); }
+  }
+  return songs.find(s => s.id === song.id) || song;
+}
 async function loadRepoSong() {
   const rec = repoLibraryFiles[Number($('#repoSongSelect')?.value)];
   if (!rec) { notify('⚠️ Refresh repo library and pick a song first.', 'warn', true); return; }
   const btn = $('#btnLoadRepoSong'); const orig = btn.textContent;
   btn.disabled = true; btn.textContent = 'Loading…';
   try {
-    const rawBase = 'https://raw.githubusercontent.com/suryasticsai/muzilyrical/main/';
-    const meta = await (await fetch(rawBase + encPath(rec.metaPath))).json();
-    let blob = null;
-    if (rec.audios.length) { const ar = await fetch(rawBase + encPath(rec.audios[0])); if (ar.ok) blob = await ar.blob(); }
-    if (!blob && meta.audio_m4a) { const ar = await fetch(meta.audio_m4a, { mode: 'cors' }).catch(() => null); if (ar && ar.ok) blob = await ar.blob(); }
-    if (!blob) {
-      notify('⚠️ Metadata found but no audio in repo yet. Re-run <b>Fetch song metadata</b> with Download audio ON, or paste the Suno link in Inbox.', 'warn', true);
-      return;
-    }
-    let song = meta.id ? songs.find(s => s.uuid === meta.id) : null;
-    if (!song) {
-      song = await addSong({ uuid: meta.id || ('repo_' + Date.now()), title: meta.title || 'Untitled', author: meta.author_handle || config.author, status: 'pending', source: 'repo-library' });
-    }
-    const fname = (rec.audios[0] || 'song.m4a').split('/').pop();
-    await importMp3File(song.id, new File([blob], fname, { type: blob.type || 'audio/mp4' }));
-    await updateSong(song.id, {
-      title: meta.title || song.title, handle: meta.author_handle || null,
-      description: meta.description || null, displayTags: meta.display_tags || null,
-      duration: meta.duration || 0, createdAt: meta.created_at || null,
-      modelVersion: meta.model_version || null, modelName: meta.model_name || null,
-      playCount: meta.play_count ?? null, upvoteCount: meta.upvote_count ?? null,
-      coverUrl: meta.image_large_url || null,
-      lyricsRaw: meta.lyrics || null, lyricsSource: meta.lyrics ? 'repo-metadata' : null,
-      lines: []
-    }).catch(() => {});
-    songs = await loadSongs(); renderSongs(); refreshStudioSelect();
-    $('#vidTitle').value = meta.title || '';
-    $('#vidArtist').value = meta.author_handle || '';
-    if (meta.lyrics) $('#studioLyricsInput').value = meta.lyrics;
-    if (rec.cover) {
-      const cr = await fetch(rawBase + encPath(rec.cover)).catch(() => null);
-      if (cr && cr.ok) { const cb = await cr.blob(); await Studio.setCoverBlob(cb); await Exporter.setCover(cb); }
-    }
+    const song = await loadRepoRecord(rec);
     await openSongInStudio(song.id);
     notify('✅ Loaded from repo with metadata + lyrics autofilled and voice-synced.', 'success', true);
   } catch (e) {
@@ -1027,29 +1068,47 @@ $('#btnWizFetch')?.addEventListener('click', async () => {
   const found = extractSongUuids($('#wizLink').value);
   const uuid = found.length ? found[0].uuid : null;
   if (!uuid) { notify('⚠️ Paste a Suno song link first (suno.com/song/…).', 'warn', true); return; }
-  let song = songs.find(s => s.uuid === uuid);
-  wizSetProgress(3, 'Fetching… 3%');
-  if (!song) {
-    song = await addSong({ uuid, title: 'Untitled', author: config.author, status: 'pending', source: 'wizard' });
-    songs = await loadSongs(); renderSongs();
-  }
-  if (song.status !== 'downloaded') {
-    const res = await downloadSong(song, (p) => wizSetProgress(Math.round(p * 0.95) + 3, 'Downloading… ' + p + '%'));
-    songs = await loadSongs(); renderSongs(); refreshStudioSelect();
-    if (!res.ok) {
-      wizSetProgress(0, 'Failed — try Upload MP3');
-      notify('❌ Could not fetch that link in-browser (Suno blocks it). Use <b>Upload MP3/M4A</b>, or the repo-library loader after running Actions → Fetch song metadata.', 'error', true);
-      return;
+  const btn = $('#btnWizFetch'); const orig = btn.textContent;
+  btn.disabled = true; btn.textContent = 'Fetching…';
+  try {
+    wizSetProgress(5, 'Checking repo library…');
+    const rec = await findRepoRecordByUuid(uuid).catch(() => null);
+    if (rec) {
+      wizSetProgress(60, 'Found in repo — loading playable audio…');
+      try {
+        const song = await loadRepoRecord(rec);
+        currentSongId = song.id; window.__wizSongId__ = song.id;
+        wizSetProgress(100, 'Ready ✓ 100%');
+        $('#wizStep2')?.classList.add('on');
+        const openBtn = $('#btnWizOpenStudio'); if (openBtn) openBtn.disabled = false;
+        if (song.lyricsRaw && !$('#wizLyrics').value) $('#wizLyrics').value = song.lyricsRaw;
+        notify('Song loaded from repo library (playable audio + metadata + lyrics). Tap Open in Studio.', 'success', true);
+        return;
+      } catch (e) { /* fall through to direct browser fetch */ }
     }
-    song = songs.find(s => s.id === song.id) || song;
-  }
-  currentSongId = song.id;
-  window.__wizSongId__ = song.id;
-  wizSetProgress(100, 'Ready ✓ 100%');
-  $('#wizStep2')?.classList.add('on');
-  const openBtn = $('#btnWizOpenStudio'); if (openBtn) openBtn.disabled = false;
-  if (song.lyricsRaw && !$('#wizLyrics').value) $('#wizLyrics').value = song.lyricsRaw;
-  notify('Song ready — add lyrics below (optional), then Open in Studio.', 'success', true);
+    let song = songs.find(s => s.uuid === uuid);
+    wizSetProgress(10, 'Fetching from Suno…');
+    if (!song) {
+      song = await addSong({ uuid, title: 'Untitled', author: config.author, status: 'pending', source: 'wizard' });
+      songs = await loadSongs(); renderSongs();
+    }
+    if (song.status !== 'downloaded') {
+      const res = await downloadSong(song, (p) => wizSetProgress(Math.round(p * 0.85) + 10, 'Downloading… ' + p + '%'));
+      songs = await loadSongs(); renderSongs(); refreshStudioSelect();
+      if (!res.ok) {
+        wizSetProgress(0, 'Fetch blocked — use Upload or Repo');
+        notify(`❌ ${escapeHtml(res.error)}<br><small>Fastest path: <b>Actions → Fetch song metadata</b> for this link (saves playable audio + lyrics into the repo), then paste the link here again. Or Upload the MP3/M4A file.</small>`, 'error', true);
+        return;
+      }
+      song = songs.find(s => s.id === song.id) || song;
+    }
+    currentSongId = song.id; window.__wizSongId__ = song.id;
+    wizSetProgress(100, 'Ready ✓ 100%');
+    $('#wizStep2')?.classList.add('on');
+    const openBtn = $('#btnWizOpenStudio'); if (openBtn) openBtn.disabled = false;
+    if (song.lyricsRaw && !$('#wizLyrics').value) $('#wizLyrics').value = song.lyricsRaw;
+    notify('Song ready — add lyrics below (optional), then Open in Studio.', 'success', true);
+  } finally { btn.disabled = false; btn.textContent = orig; }
 });
 $('#btnWizLyricsFile')?.addEventListener('click', () => $('#wizLyricsInput').click());
 $('#wizLyricsInput')?.addEventListener('change', async (e) => {

@@ -225,7 +225,7 @@ export async function fetchSunoSong(uuid, onProgress, signal) {
     blob = dec.blob; url = dec.url; contentType = dec.contentType; fmt = dec.format;
   } catch (e) {
     lastErr = e.message;
-    const got = await tryAudioCandidates([cdnMp3(uuid), cdnMp4(uuid)], onProgress, signal).catch(err => { throw new Error(`${lastErr}; CDN fallback: ${err.message}`); });
+    const got = await tryAudioCandidates([cdnMp3(uuid), cdnMp4(uuid)], onProgress, signal).catch(err => { throw new Error(friendlyFetchError(err) + ' (decrypt also failed: ' + friendlyFetchError(lastErr) + ')'); });
     blob = got.blob; url = got.url; contentType = got.contentType;
   }
 
@@ -259,11 +259,19 @@ export async function probeDuration(blob) {
   });
 }
 
-/* Save fetched song to library with visible progress. */
+/* Human-readable single-line error for fetch failures (no duplicate tech detail). */
+export function friendlyFetchError(err) {
+  const m = String((err && err.message) || err || 'fetch failed');
+  if (/failed to fetch|networkerror|load failed/i.test(m)) return 'Suno blocked the browser fetch (CORS on the rights/CDN calls)';
+  if (/403|401/.test(m)) return 'Suno denied direct CDN access (403 — signed URLs)';
+  if (/aborted/i.test(m)) return 'Download was cancelled or timed out';
+  return m;
+}
+
+/* Save fetched song to library with visible progress.
+   Deliberately silent: callers show ONE closable notification with the result. */
 export async function downloadSong(song, onProgress) {
   await updateSong(song.id, { status: 'downloading', progress: 0, error: null });
-  toast(`Fetching ${song.title || song.uuid} …`, 'info');
-  notify(`⬇ Fetching <b>${escapeHtml(song.title || song.uuid)}</b> from Suno…`, 'info', true);
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 120000);
   try {
@@ -298,15 +306,11 @@ export async function downloadSong(song, onProgress) {
       lyricsSource: meta.lyrics ? 'suno-page' : (song.lyricsSource || null),
     };
     await updateSong(song.id, patch);
-    toast(`✅ Saved "${patch.title}" to library`, 'success');
-    notify(`✅ <b>${escapeHtml(patch.title)}</b> downloaded & saved to library`, 'success', true);
     return { ok: true, song: await db.get('songs', song.id) };
   } catch (err) {
     clearTimeout(timeout);
-    const msg = err.message || 'fetch failed';
+    const msg = friendlyFetchError(err);
     await updateSong(song.id, { status: 'blocked', error: msg, progress: 0 });
-    toast(`❌ ${msg}`, 'error');
-    notify(`❌ <b>${escapeHtml(song.title || song.uuid)}</b>: ${escapeHtml(msg)}<br><small>Use <b>Upload MP3/M4A</b> to add the file manually.</small>`, 'error', true);
     return { ok: false, error: msg };
   }
 }
@@ -325,7 +329,6 @@ export async function importMp3File(songId, file) {
     duration: await probeDuration(blob).catch(() => 0),
   });
   toast(`✅ Imported "${name}"`, 'success');
-  notify(`✅ <b>${escapeHtml(name)}</b> imported into library`, 'success', true);
   return db.get('songs', songId);
 }
 
