@@ -94,11 +94,17 @@ export const DEFAULT_CONFIG = {
 export async function loadConfig() {
   let raw = await db.get('config', 'settings').catch(() => null);
   if (!raw) {
-    const ex = await fetch('config.yml.example').then(r => r.ok ? r.text() : '').catch(() => '');
-    const parsed = ex ? parseYml(ex) : {};
+    let parsed = {};
+    try {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 3000);
+      const ex = await fetch('config.yml.example', { signal: ctrl.signal }).then(r => r.ok ? r.text() : '').catch(() => '');
+      clearTimeout(t);
+      parsed = ex ? parseYml(ex) : {};
+    } catch (_) { parsed = {}; }
     raw = { ...DEFAULT_CONFIG, ...parsed };
     raw.k = 'settings';
-    await db.set('config', raw);
+    await db.set('config', raw).catch(() => {});
   }
   return { ...DEFAULT_CONFIG, ...raw };
 }

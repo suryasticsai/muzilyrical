@@ -1,6 +1,6 @@
 <p align="center">
-  <a href="https://github.com/suryasticsai/muzilyrical-v0">
-    <img src="https://raw.githubusercontent.com/suryasticsai/muzilyrical-v0/main/assets/muzilyrical-logo.svg" alt="Muzilyrical logo" width="96"/>
+  <a href="https://github.com/suryasticsai/muzilyrical">
+    <img src="https://raw.githubusercontent.com/suryasticsai/muzilyrical/main/assets/muzilyrical-logo.svg" alt="Muzilyrical logo" width="96"/>
   </a>
 </p>
 
@@ -11,9 +11,9 @@
 </p>
 
 <p align="center">
-  <a href="https://suryasticsai.github.io/muzilyrical-v0/"><strong>🚀 Live Demo</strong></a> ·
+  <a href="https://suryasticsai.github.io/muzilyrical/"><strong>🚀 Live Demo</strong></a> ·
   <a href="#-how-it-helps-creators">How it helps creators</a> ·
-  <a href="https://github.com/suryasticsai/muzilyrical-v0/stargazers"><img src="https://img.shields.io/github/stars/suryasticsai/muzilyrical-v0?style=social" alt="Stars"/></a>
+  <a href="https://github.com/suryasticsai/muzilyrical/stargazers"><img src="https://img.shields.io/github/stars/suryasticsai/muzilyrical?style=social" alt="Stars"/></a>
 </p>
 
 ---
@@ -36,7 +36,7 @@ Muzilyrical is a creator-first lyrical studio. Paste your Suno AI song links, gr
 ### ⚡ Phase 1 — in one flow
 
 1. **Paste Suno links** — one or many `suno.com/song/…` URLs (or bare UUIDs). Each becomes a song entry in your library.
-2. **MP3 download** — auto-fetches from Suno's CDN; if CORS blocks it, import the file you grabbed with the SUNO-Capture extension and the rest of the pipeline works the same.
+2. **MP3/M4A download** — fetches audio straight from the Suno link in your browser (public oEmbed title + CloudFront clip audio — no plugin, no backend) with a live progress bar; if Suno blocks a fetch, use **Upload MP3/M4A** on the song card and the rest of the pipeline works the same.
 3. **Auto lyrics** — pulls lyrics from the Suno link itself, then cleans `[Verse]`, `[Chorus]` headers and blank lines into LRC / SRT / TXT.
 4. **RAGina AI** — polish lyrics and build YouTube title/description/tag kits with [RAGina Pro](https://suryasticsai.github.io/RAGina/), your in-browser AI companion (no API keys, no signup).
 5. **Studio** — waveform playback, drag-adjust when each lyric line appears, pick 16:9 / 9:16 / 1:1, generate an album-art prompt, upload cover art.
@@ -49,8 +49,8 @@ Composers and lyricists go from Suno link → MP3 → timed lyrics → album art
 <h2 align="center">🛠️ Quick start</h2>
 
 ```bash
-git clone https://github.com/suryasticsai/muzilyrical-v0.git
-cd muzilyrical-v0
+git clone https://github.com/suryasticsai/muzilyrical.git
+cd muzilyrical
 # open index.html, or deploy to GitHub Pages
 ```
 

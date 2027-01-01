@@ -89,7 +89,7 @@ export async function fetchSunoSong(uuid, onProgress, signal) {
   const candidates = [cloudFrontM4a(uuid), cdnMp4(uuid), cdnMp3(uuid)];
   const { blob, url, contentType } = await tryAudioCandidates(candidates, onProgress, signal);
 
-  const ext = contentType.includes('mp4') ? 'm4a' : (contentType.includes('mpeg') ? 'mp3' : 'audio');
+  const ext = url.endsWith('.m4a') || contentType.includes('mp4') ? 'm4a' : (contentType.includes('mpeg') || url.endsWith('.mp3') ? 'mp3' : 'audio');
   const file = new File([blob], `${safeTitle(title)}.${ext}`, { type: contentType });
   return {
     blob, file, url, title, uuid,

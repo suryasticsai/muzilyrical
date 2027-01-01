@@ -19,7 +19,21 @@
 
 <script>
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js').then(() => console.log('PWA SW ready'));
+    var hadController = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.register('./sw.js').then(function (reg) {
+      console.log('PWA SW ready');
+      reg.update().catch(function () {});
+    }).catch(function (e) { console.warn('SW register failed', e); });
+    // When a new service worker takes control, reload once so users always see the latest deploy
+    var reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', function () {
+      if (reloaded || !hadController) return;
+      if (sessionStorage.getItem('muzilyrical-sw-reload') === '1') return;
+      reloaded = true;
+      sessionStorage.setItem('muzilyrical-sw-reload', '1');
+      window.location.reload();
+    });
+    setTimeout(function () { sessionStorage.removeItem('muzilyrical-sw-reload'); }, 10000);
   }
 </script>
 </head>
@@ -97,7 +111,7 @@
           <select id="studioSong"></select>
         </div>
         <button class="btn primary" id="btnLoadStudioSong">Load into studio</button>
-        <button class="btn" id="btnStudioDownload" style="margin-left:auto;display:none">💾 Download Audio</button>
+        <a class="btn" id="btnStudioDownload" href="#" download style="margin-left:auto;display:none;text-decoration:none">💾 Download Audio</a>
         <label style="margin-left:auto">Aspect</label>
         <div style="display:flex;gap:6px">
           <button class="btn aspect-btn active" data-ratio="16:9">16:9 YouTube</button>
@@ -132,7 +146,7 @@
             <div class="small hint" style="color:var(--success)">🎵 Audio ready to download</div>
             <div id="studioDownloadName" class="small" style="font-weight:600;color:var(--text)"></div>
           </div>
-          <button class="btn primary" id="btnStudioDownloadCard">💾 Download MP3/M4A</button>
+          <a class="btn primary" id="btnStudioDownloadCard" href="#" download style="text-decoration:none">💾 Download MP3/M4A</a>
         </div>
       </div>
 
@@ -349,7 +363,9 @@ function renderSongs() {
 function songCardHtml(s) {
   const statusCls = { pending:'info', downloading:'info', downloaded:'ok', blocked:'err', imported:'ok' }[s.status] || 'info';
   const statusTxt = { pending:'Queued', downloading:'Downloading…', downloaded:'Ready', blocked:'Fetch failed', imported:'Imported' }[s.status] || s.status;
-  const prog = s.progress ? `<div class="song-prog"><div class="song-prog-bar" style="width:${s.progress}%"></div></div>` : '';
+  const isDownloading = s.status === 'downloading';
+  const progPct = s.progress || 0;
+  const prog = `<div class="song-prog" ${!isDownloading && !progPct ? 'style="display:none"' : ''}><div class="song-prog-track"><div class="song-prog-bar" style="width:${progPct}%"></div></div><span class="song-prog-pct">${progPct ? progPct + '%' : ''}</span></div>`;
   const cover = s.coverUrl ? `<img class="song-cover" src="${escapeHtml(s.coverUrl)}" alt="cover" onerror="this.style.display='none'">` : `<div class="song-cover song-cover-empty">♪</div>`;
   const hasAudio = s.status === 'downloaded';
   const actions = hasAudio ? `` : `
@@ -359,8 +375,8 @@ function songCardHtml(s) {
     </div>`;
   return `
     <div class="song-card" data-id="${s.id}">
-      <div class="song-cover-wrap">${cover}</div>
-      <div class="song-meta">
+      <div class="song-cover-wrap song-id" title="Click to toggle lyrics">${cover}</div>
+      <div class="song-meta song-id" title="Click to toggle lyrics" style="cursor:pointer">
         <div style="font-weight:700">${escapeHtml(s.title || 'Untitled')}</div>
         <div class="muted">${escapeHtml(s.author || config.author)} — ${escapeHtml(config.label)} · ${songFolder(s, config)}</div>
         ${prog}
@@ -395,14 +411,14 @@ function bindSongCards() {
     root.querySelector('.btn-download')?.addEventListener('click', () => handleDownload(s));
     root.querySelector('.btn-import')?.addEventListener('click', () => handleImport(s));
     root.querySelector('.btn-save')?.addEventListener('click', () => saveAudioToDownloads(s));
-    root.querySelector('.song-id')?.addEventListener('click', () => {
+    root.querySelectorAll('.song-id').forEach(el => el.addEventListener('click', () => {
       lyricBox.style.display = lyricBox.style.display === 'none' ? 'block' : 'none';
-    });
+    }));
     root.querySelector(`#btnClean-${s.id}`)?.addEventListener('click', () => {
       const ta = $(`#lyricText-${s.id}`);
       ta.value = cleanLyrics(ta.value).join('\n');
     });
-    root.querySelector(`#btnAuto-${s.id}`)?.addEventListener('click', () => {
+    root.querySelector(`#btnAuto-${s.id}`)?.addEventListener('click', async () => {
       const ta = $(`#lyricText-${s.id}`);
       const texts = ta.value.split(/\r?\n/).filter(l => l.trim());
       const lines = autoSpaceLines(texts, s.duration || 180);
@@ -430,15 +446,33 @@ function bindSongCards() {
   });
 }
 
+/* Ensure a visible progress bar exists for a song card and update it (creates one if missing). */
+function setSongProgress(songId, pct) {
+  const card = $(`.song-card[data-id="${songId}"]`);
+  if (!card) return;
+  let wrap = card.querySelector('.song-prog');
+  if (!wrap) {
+    wrap = document.createElement('div');
+    wrap.className = 'song-prog';
+    wrap.innerHTML = '<div class="song-prog-track"><div class="song-prog-bar" style="width:0%"></div></div><span class="song-prog-pct"></span>';
+    const meta = card.querySelector('.song-meta');
+    if (meta) meta.appendChild(wrap);
+  }
+  wrap.style.display = '';
+  const bar = wrap.querySelector('.song-prog-bar');
+  if (bar) bar.style.width = `${pct}%`;
+  const txt = wrap.querySelector('.song-prog-pct');
+  if (txt) txt.textContent = `${pct}%`;
+  const chip = card.querySelector('.status');
+  if (chip) chip.textContent = 'Downloading…';
+}
+
 async function handleDownload(song) {
-  let pbar = null;
-  const res = await downloadSong(song, (p) => {
-    if (!pbar) {
-      pbar = $(`.song-card[data-id="${song.id}"] .song-prog-bar`);
-    }
-    if (pbar) pbar.style.width = `${p}%`;
-  });
-  if (res.ok) { songs = await loadSongs(); renderSongs(); }
+  const res = await downloadSong(song, (p) => setSongProgress(song.id, p));
+  songs = await loadSongs();
+  renderSongs();
+  refreshStudioSelect();
+  if (!res.ok) notify(`❌ <b>${escapeHtml(song.title || song.uuid)}</b> fetch failed.<br><small>Tap <b>Upload MP3/M4A</b> on the card to add the file manually.</small>`, 'error', true);
 }
 async function handleImport(song) {
   const input = document.createElement('input');
@@ -474,7 +508,15 @@ $('#mp3FileInput').addEventListener('change', async (e) => {
 
 /* ---------- config ---------- */
 async function loadConfigUi() {
-  config = await loadConfig();
+  // Paint instantly with defaults so the UI never looks stuck on "Loading…"
+  config = { label: 'Independent', author: 'Artist Name', libraryFolder: 'Music Library', defaultAspect: '9:16', defaultExportLength: 'full', fadeSeconds: 1 };
+  $('#configYml').value = `label: ${config.label}\nauthor: ${config.author}\nlibraryFolder: ${config.libraryFolder}\ndefaultAspect: ${config.defaultAspect}\ndefaultExportLength: ${config.defaultExportLength}\nfadeSeconds: ${config.fadeSeconds}`;
+  $('#configStatus').textContent = '⏳ Loading your saved config…';
+  try {
+    config = await loadConfig();
+  } catch (e) {
+    notify(`⚠️ Could not load saved config (${escapeHtml(e.message)}). Using defaults — edit the box above, it will auto-save.`, 'warn', true);
+  }
   $('#configYml').value = `
 label: ${config.label}
 author: ${config.author}
@@ -482,8 +524,13 @@ libraryFolder: ${config.libraryFolder}
 defaultAspect: ${config.defaultAspect}
 defaultExportLength: ${config.defaultExportLength}
 fadeSeconds: ${config.fadeSeconds}`.trim();
-  $('#configStatus').textContent = '✅ config.yml auto-created and saved to your browser';
-  songs = await loadSongs();
+  $('#configStatus').textContent = '✅ config.yml ready — edits auto-save as you type';
+  try {
+    songs = await loadSongs();
+  } catch (e) {
+    songs = [];
+    notify(`⚠️ Could not read your library (${escapeHtml(e.message)}).`, 'warn', true);
+  }
   renderSongs();
   refreshStudioSelect();
   // Auto-save on any change
@@ -509,22 +556,38 @@ $('#btnLoadExample').addEventListener('click', async () => {
 /* ---------- parse links ---------- */
 $('#btnParseLinks').addEventListener('click', async () => {
   const uuids = extractSongUuids($('#pasteLinks').value);
-  if (!uuids.length) { toast('No Suno links/UUIDs found'); return; }
-  for (const u of uuids) {
-    const exists = songs.find(s => s.uuid === u.uuid);
-    if (exists) continue;
-    const song = await addSong({ uuid: u.uuid, title: 'Untitled', author: config.author, status: 'pending', source: u.source });
-    songs = await loadSongs();
-    renderSongs();
-    // Auto-download the audio from the Suno link (no plugin needed)
-    await downloadSong(song, (p) => {
-      const bar = $(`.song-card[data-id="${song.id}"] .song-prog-bar`);
-      if (bar) bar.style.width = `${p}%`;
-    });
-    songs = await loadSongs();
-    renderSongs();
+  if (!uuids.length) { notify('⚠️ No Suno links/UUIDs found in the box. Paste a link like <code>suno.com/song/…</code>', 'warn', true); return; }
+  const btn = $('#btnParseLinks');
+  const original = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = '⏳ Adding…';
+  try {
+    for (const u of uuids) {
+      let song = songs.find(s => s.uuid === u.uuid);
+      if (song && song.status === 'downloaded') {
+        toast(`"${song.title || song.uuid}" already in library`);
+        continue;
+      }
+      if (!song) {
+        song = await addSong({ uuid: u.uuid, title: 'Untitled', author: config.author, status: 'pending', source: u.source });
+        songs = await loadSongs();
+        renderSongs();
+      }
+      // Auto-download the audio from the Suno link (no plugin needed)
+      setSongProgress(song.id, 1);
+      const res = await downloadSong(song, (p) => setSongProgress(song.id, p));
+      songs = await loadSongs();
+      renderSongs();
+      refreshStudioSelect();
+      if (!res.ok) {
+        notify(`❌ Could not fetch <b>${escapeHtml(u.uuid.slice(0, 8))}…</b> automatically (Suno may have blocked it).<br><small>Use <b>Upload MP3/M4A</b> on its card, or open it on suno.com and download via the SUNO-Capture extension.</small>`, 'error', true);
+      }
+    }
+    toast(`Processed ${uuids.length} song(s)`);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = original;
   }
-  toast(`Processed ${uuids.length} song(s)`);
 });
 
 /* ---------- studio ---------- */
@@ -540,32 +603,53 @@ aspectBtns.forEach(b => b.addEventListener('click', () => {
 
 function refreshStudioSelect() {
   const sel = $('#studioSong');
+  const prev = sel.value;
   sel.innerHTML = songs.filter(s => s.status === 'downloaded').map(s => `<option value="${s.id}">${escapeHtml(s.title || 'Untitled')} (${s.uuid.slice(0,8)})</option>`).join('');
+  if (prev) sel.value = prev;
+  const song = songs.find(s => s.id === sel.value) || songs.find(s => s.status === 'downloaded');
+  if (song && !sel.value) sel.value = song.id;
+  if (typeof updateStudioDownloadLink === 'function') updateStudioDownloadLink(sel.value ? songs.find(s => s.id === sel.value) : null);
 }
+/* Show a real downloadable audio link in Studio for the selected song (no need to press Load first). */
+function updateStudioDownloadLink(song) {
+  const dlBtn = $('#btnStudioDownload');
+  const dlCard = $('#studioDownloadCard');
+  const dlName = $('#studioDownloadName');
+  const cardLink = $('#btnStudioDownloadCard');
+  if (song && song.status === 'downloaded' && song.mp3Blob) {
+    if (window.__studioAudioUrl__) URL.revokeObjectURL(window.__studioAudioUrl__);
+    const url = URL.createObjectURL(song.mp3Blob);
+    window.__studioAudioUrl__ = url;
+    const fname = song.mp3Name || `${safeName(song.title || song.uuid)}.audio`;
+    [dlBtn, cardLink].forEach(a => { if (a) { a.href = url; a.download = fname; } });
+    dlBtn.style.display = 'inline-flex';
+    dlCard.style.display = 'flex';
+    dlName.textContent = fname;
+  } else {
+    dlBtn.style.display = 'none';
+    dlCard.style.display = 'none';
+    [dlBtn, cardLink].forEach(a => { if (a) { a.removeAttribute('href'); a.removeAttribute('download'); } });
+  }
+}
+$('#studioSong').addEventListener('change', () => {
+  const song = songs.find(s => s.id === $('#studioSong').value);
+  updateStudioDownloadLink(song);
+});
+
 $('#btnLoadStudioSong').addEventListener('click', async () => {
   const sel = $('#studioSong');
   const id = sel.value;
-  if (!id) { toast('Select a downloaded song'); return; }
+  if (!id) { notify('⚠️ Select a downloaded song first (add one in the <b>Inbox</b> tab).', 'warn', true); return; }
   const song = songs.find(s => s.id === id);
   currentSongId = id;
   try {
     await Studio.loadSong(song);
     renderLyricEditor(song);
-    // Show download audio button if song has audio
-    const dlBtn = $('#btnStudioDownload');
-    const dlCard = $('#studioDownloadCard');
-    const dlName = $('#studioDownloadName');
-    if (song.status === 'downloaded' && song.mp3Blob) {
-      dlBtn.style.display = 'inline-flex';
-      dlBtn.onclick = () => saveAudioToDownloads(song);
-      dlCard.style.display = 'flex';
-      dlName.textContent = song.mp3Name || (song.title || 'Untitled') + '.audio';
-    } else {
-      dlBtn.style.display = 'none';
-      dlCard.style.display = 'none';
-    }
+    updateStudioDownloadLink(song);
     toast('Song loaded in studio');
-  } catch (e) { toast('Failed to load song: ' + e.message); }
+  } catch (e) {
+    notify(`❌ Failed to load song in Studio: ${escapeHtml(e.message)}`, 'error', true);
+  }
 });
 
 Studio.onLineChange = (lines, activeIdx) => {
@@ -759,14 +843,21 @@ tabs.forEach(tab => {
 
 /* ---------- boot ---------- */
 window.addEventListener('DOMContentLoaded', async () => {
-  await loadConfigUi();
+  try {
+    await loadConfigUi();
+  } catch (e) {
+    console.error('loadConfigUi failed', e);
+    notify(`❌ Startup error: ${escapeHtml(e.message)}<br><small>Try a hard refresh (Ctrl+Shift+R) — this clears the old cached copy.</small>`, 'error', true);
+  }
   const studioAudio = document.createElement('audio');
-  Studio.init({
-    audioEl: studioAudio,
-    canvas: $('#stage'),
-    playhead: $('#playhead'),
-    timechip: $('#timeChip')
-  });
+  try {
+    Studio.init({
+      audioEl: studioAudio,
+      canvas: $('#stage'),
+      playhead: $('#playhead'),
+      timechip: $('#timeChip')
+    });
+  } catch (e) { console.error('Studio init failed', e); }
   RAGina.init({
     onEnhance: async (text) => {
       // Try RAGina AI enhancement via lyrics.js (falls back to local cleanup)
