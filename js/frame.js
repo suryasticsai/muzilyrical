@@ -273,19 +273,23 @@ export function drawVideoFrame(ctx, o) {
     ctx.fillText(o.handle.startsWith('@') ? o.handle : '@' + o.handle, w / 2, h * 0.545 + titleSize * 1.55, w * 0.9);
   }
 
-  // Lyric telop — karaoke word-fill (sung words lit, upcoming dim) or plain line.
+  // Lyric telop — karaoke word-fill or plain line; per-line drag offsets (dx,dy fractions).
   // No line active (intro/outro/instrumental gaps) => nothing shown.
   const line = (o.lines || []).find(l => t >= l.start && t <= l.end);
   if (line && line.text) {
     const fs = Math.round(w / 17) * s.lyricScale;
     ctx.font = font(fs);
-    const ty = s.lyricPos === 'center' ? h * 0.52 : s.lyricPos === 'top' ? h * 0.18 : h * 0.68;
+    const ox = (line.dx || 0) * w, oy = (line.dy || 0) * h;
+    const ty = (s.lyricPos === 'center' ? h * 0.52 : s.lyricPos === 'top' ? h * 0.18 : h * 0.68) + oy;
+    let selRect = null;
     if (line.kind === 'music') {
-      // Instrumental cue: musical notes only, soft gold, no words
+      // Instrumental cue: musical notes only, soft lavender, no words
       ctx.fillStyle = 'rgba(233,213,255,0.85)';
       ctx.font = font(Math.round(fs * 0.85));
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(line.text, w / 2, ty);
+      const mw = ctx.measureText(line.text).width;
+      ctx.fillText(line.text, w / 2 + ox, ty);
+      selRect = { x: w / 2 + ox - mw / 2 - 10, y: ty - fs * 0.75, w: mw + 20, h: fs * 1.5 };
       ctx.textBaseline = 'alphabetic';
     } else if (s.lyricStyle === 'karaoke') {
       const words = line.text.split(/\s+/).filter(Boolean);
@@ -296,12 +300,14 @@ export function drawVideoFrame(ctx, o) {
       const effFs = fs * scaleDown;
       const totalEff = totalW * scaleDown;
       const th = effFs * 1.9;
+      const pillX = (w - totalEff) / 2 - effFs * 0.7 + ox;
       ctx.fillStyle = 'rgba(0,0,0,0.55)';
-      roundRect(ctx, (w - totalEff) / 2 - effFs * 0.7, ty - th / 2, totalEff + effFs * 1.4, th, th / 2); ctx.fill();
+      roundRect(ctx, pillX, ty - th / 2, totalEff + effFs * 1.4, th, th / 2); ctx.fill();
+      selRect = { x: pillX, y: ty - th / 2, w: totalEff + effFs * 1.4, h: th };
       ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
       const lineDur = Math.max(0.1, line.end - line.start);
       const totalChars = line.text.length || 1;
-      let x = (w - totalEff) / 2, charsBefore = 0;
+      let x = (w - totalEff) / 2 + ox, charsBefore = 0;
       words.forEach((wd, wi) => {
         const wStart = line.start + (charsBefore / totalChars) * lineDur;
         const sung = t >= wStart;
@@ -316,12 +322,26 @@ export function drawVideoFrame(ctx, o) {
       ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
     } else {
       const tw = Math.min(ctx.measureText(line.text).width, w * 0.88);
-      const th = fs * 1.7, tx = (w - tw) / 2 - fs * 0.5;
+      const th = fs * 1.7, tx = (w - tw) / 2 - fs * 0.5 + ox;
       ctx.fillStyle = 'rgba(0,0,0,0.55)';
       roundRect(ctx, tx, ty - th / 2, tw + fs, th, th / 2); ctx.fill();
+      selRect = { x: tx, y: ty - th / 2, w: tw + fs, h: th };
       ctx.fillStyle = '#fff'; ctx.textBaseline = 'middle';
-      ctx.fillText(line.text, w / 2, ty + fs * 0.04, w * 0.88);
+      ctx.fillText(line.text, w / 2 + ox, ty + fs * 0.04, w * 0.88);
       ctx.textBaseline = 'alphabetic';
+    }
+    // Kinemaster-style selection box around the active lyric when selected in Studio
+    if (o.selectedId && line.id === o.selectedId && selRect) {
+      ctx.save();
+      ctx.strokeStyle = '#2dd4bf'; ctx.lineWidth = Math.max(2, w / 500);
+      ctx.strokeRect(selRect.x, selRect.y, selRect.w, selRect.h);
+      ctx.fillStyle = '#fff';
+      const cr = Math.max(5, w / 160);
+      [[selRect.x, selRect.y], [selRect.x + selRect.w, selRect.y], [selRect.x, selRect.y + selRect.h], [selRect.x + selRect.w, selRect.y + selRect.h]].forEach(([cx2, cy2]) => {
+        ctx.beginPath(); ctx.arc(cx2, cy2, cr, 0, Math.PI * 2); ctx.fill();
+        ctx.stroke();
+      });
+      ctx.restore();
     }
   }
 

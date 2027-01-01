@@ -50,6 +50,38 @@ export const Studio = {
       this.seek((x / rect.width) * this.duration);
     });
 
+    // Kinemaster-style: drag the selected lyric on the preview to reposition it (dx, dy fractions)
+    this.canvas.style.touchAction = 'none';
+    let telopDrag = null;
+    const telopPos = (e) => {
+      const r = this.canvas.getBoundingClientRect();
+      return { x: r.width ? (e.clientX - r.left) / r.width : 0, y: r.height ? (e.clientY - r.top) / r.height : 0 };
+    };
+    this.canvas.addEventListener('pointerdown', (e) => {
+      if (!this.selectedLineId) return;
+      const line = this.lines.find(l => l.id === this.selectedLineId);
+      if (!line) return;
+      const p = telopPos(e);
+      telopDrag = { x: p.x, y: p.y, dx: line.dx || 0, dy: line.dy || 0, line };
+      try { this.canvas.setPointerCapture(e.pointerId); } catch (_) {}
+    });
+    this.canvas.addEventListener('pointermove', (e) => {
+      if (!telopDrag) return;
+      const p = telopPos(e);
+      const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+      telopDrag.line.dx = clamp(telopDrag.dx + (p.x - telopDrag.x), -0.45, 0.45);
+      telopDrag.line.dy = clamp(telopDrag.dy + (p.y - telopDrag.y), -0.35, 0.35);
+      this.drawPreview();
+    });
+    const endTelopDrag = () => {
+      if (!telopDrag) return;
+      const l = telopDrag.line;
+      telopDrag = null;
+      this.updateLine(l.id, { dx: l.dx, dy: l.dy });
+    };
+    this.canvas.addEventListener('pointerup', endTelopDrag);
+    this.canvas.addEventListener('pointercancel', endTelopDrag);
+
     window.addEventListener('resize', () => this.resize());
     this.resize();
   },
@@ -162,6 +194,11 @@ export const Studio = {
   },
 
   /* ---------- Shortwave-style live preview (what you see = what exports) ---------- */
+  selectedLineId: null,
+  setSelectedLine(id) {
+    this.selectedLineId = id;
+    this.drawPreview();
+  },
   setSettings(patch) {
     Object.assign(this.settings, patch || {});
     this.drawPreview();
@@ -194,6 +231,7 @@ export const Studio = {
       artist: this.videoMeta.artist || '',
       handle: this.videoMeta.handle || '',
       lines: this.lines,
+      selectedId: this.selectedLineId,
       coverImg: this.coverImg, bgImg: this.bgImg,
       settings: this.settings,
       wave: this.waveData ? { data: this.waveData, duration: this.audioDuration || this.duration } : null
@@ -301,6 +339,9 @@ export const Studio = {
     this.lines = lines.map((l, i) => ({
       id: l.id || `line_${i}`,
       text: l.text || '',
+      kind: l.kind || 'lyric',
+      dx: l.dx || 0,
+      dy: l.dy || 0,
       start: Math.max(0, l.start || 0),
       end: l.end != null ? l.end : (l.start || 0) + 4
     }));

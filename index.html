@@ -160,8 +160,8 @@
         <div class="wave-wrap">
           <canvas id="waveCanvas"></canvas>
         </div>
-        <div id="syncTimeline" class="sync-timeline"><div id="syncPlayhead"></div></div>
-        <p class="small hint" style="margin:0">Kinemaster-style sync timeline: drag a lyric clip to move it, drag its edges to trim, tap a clip to play from there. Gold clips are music cues (♪).</p>
+        <div id="syncTimeline" class="sync-timeline"><div id="syncPlayhead"></div><div id="syncPlayheadTime"></div><div id="syncDragTip" style="display:none"></div></div>
+        <p class="small hint" style="margin:0">Kinemaster-style timeline: clips show start–end time. Drag a clip left/right to re-time it (snaps to playhead &amp; neighbours), drag its edges to trim, tap a clip to select + play. Selected lyric gets a teal box on the preview — drag it there to move the words.</p>
         <div class="ctrl-row">
           <button class="btn" id="btnCaptureTime">⏺ Set line time from playhead</button>
         </div>
@@ -1007,38 +1007,71 @@ function renderLyricEditor(song) {
   const lines = song.lines || [];
   renderLyricEditorByLines(lines, -1);
 }
-/* Kinemaster-style sync timeline: draggable lyric clips over the song ruler */
+/* Kinemaster-style sync timeline: time ruler + labelled draggable clips + snap + drag tooltip */
+function tlDur() {
+  const song = songs.find(s => s.id === currentSongId);
+  return (Studio.duration && isFinite(Studio.duration)) ? Studio.duration : (song?.duration || 0);
+}
+function fmtT(sec) { return Studio.mmss(sec) + '.' + Math.floor((Math.max(0, sec) % 1) * 10); }
+function selectLine(id) {
+  window.__selectedLineId__ = id;
+  Studio.setSelectedLine(id);
+  document.querySelectorAll('.sync-clip').forEach(c => c.classList.toggle('selected', c.dataset.id === id));
+  document.querySelectorAll('.lyric-line').forEach(r => r.classList.toggle('selected', r.dataset.id === id));
+}
 function renderSyncTimeline(lines) {
   const box = $('#syncTimeline'); if (!box) return;
-  if (window.__syncDragging) return; // don't rebuild mid-drag
+  if (window.__syncDragging) return;
+  let ruler = box.querySelector('#syncRuler');
+  if (!ruler) { ruler = document.createElement('div'); ruler.id = 'syncRuler'; box.prepend(ruler); }
   const ph = $('#syncPlayhead');
+  let pht = box.querySelector('#syncPlayheadTime');
+  if (!pht) { pht = document.createElement('div'); pht.id = 'syncPlayheadTime'; box.appendChild(pht); }
+  let tip = box.querySelector('#syncDragTip');
+  if (!tip) { tip = document.createElement('div'); tip.id = 'syncDragTip'; tip.style.display = 'none'; box.appendChild(tip); }
   box.querySelectorAll('.sync-clip').forEach(el => el.remove());
-  const song = songs.find(s => s.id === currentSongId);
-  const dur = (Studio.duration && isFinite(Studio.duration)) ? Studio.duration : (song?.duration || 0);
-  if (!dur) { if (ph) box.appendChild(ph); return; }
+  const dur = tlDur();
+  ruler.innerHTML = '';
+  if (dur) {
+    const step = dur > 600 ? 60 : dur > 240 ? 30 : dur > 90 ? 15 : 5;
+    for (let t = 0; t <= dur; t += step) {
+      const tick = document.createElement('span');
+      tick.className = 'sync-tick';
+      tick.style.left = `${(t / dur) * 100}%`;
+      tick.textContent = Studio.mmss(t);
+      ruler.appendChild(tick);
+    }
+  }
   (lines || []).forEach(l => {
+    if (!dur) return;
     const clip = document.createElement('div');
-    clip.className = 'sync-clip' + (l.kind === 'music' ? ' music' : '');
+    clip.className = 'sync-clip' + (l.kind === 'music' ? ' music' : '') + (window.__selectedLineId__ === l.id ? ' selected' : '');
     clip.dataset.id = l.id;
     clip.style.left = `${(l.start / dur) * 100}%`;
     clip.style.width = `${Math.max(1.2, ((l.end - l.start) / dur) * 100)}%`;
-    clip.innerHTML = `<span class="sync-edge" data-edge="l"></span><span class="sync-label">${escapeHtml(l.kind === 'music' ? '♪ ♪ ♪' : l.text)}</span><span class="sync-edge" data-edge="r"></span>`;
+    clip.innerHTML = `<span class="sync-edge" data-edge="l"></span><span class="sync-mid"><span class="sync-label">${escapeHtml(l.kind === 'music' ? '♪ ♪ ♪' : l.text)}</span><span class="sync-time">${fmtT(l.start)}–${fmtT(l.end)} · ${(l.end - l.start).toFixed(1)}s</span></span><span class="sync-edge" data-edge="r"></span>`;
     box.appendChild(clip);
     bindClipDrag(clip, l, dur);
   });
   if (ph) box.appendChild(ph);
+  if (pht) box.appendChild(pht);
+  if (tip) box.appendChild(tip);
 }
 function bindClipDrag(clip, line, dur) {
   let drag = null;
+  const tip = () => $('#syncDragTip');
+  const showTip = (txt, x01) => { const t = tip(); if (!t) return; t.style.display = 'block'; t.textContent = txt; t.style.left = `${Math.min(94, Math.max(4, x01 * 100))}%`; };
   clip.addEventListener('pointerdown', (e) => {
+    selectLine(line.id);
     const edge = (e.target && e.target.dataset) ? (e.target.dataset.edge || '') : '';
     drag = { x0: e.clientX, start: line.start, end: line.end, edge, moved: false };
     window.__syncDragging = true;
     try { clip.setPointerCapture(e.pointerId); } catch (_) {}
     clip.classList.add('dragging');
+    if (dur) showTip(`${fmtT(line.start)}–${fmtT(line.end)} · ${(line.end - line.start).toFixed(1)}s`, ((line.start + line.end) / 2) / dur);
   });
   clip.addEventListener('pointermove', (e) => {
-    if (!drag) return;
+    if (!drag || !dur) return;
     const rect = $('#syncTimeline').getBoundingClientRect();
     if (!rect.width) return;
     const dx = (e.clientX - drag.x0) / rect.width * dur;
@@ -1047,15 +1080,25 @@ function bindClipDrag(clip, line, dur) {
     if (drag.edge === 'l') ns = Math.max(0, Math.min(drag.end - 0.3, drag.start + dx));
     else if (drag.edge === 'r') ne = Math.max(drag.start + 0.3, Math.min(dur, drag.end + dx));
     else { const len = drag.end - drag.start; ns = Math.max(0, Math.min(Math.max(0, dur - len), drag.start + dx)); ne = ns + len; }
+    // Magnetic snap to playhead and neighbouring clip edges (±0.15s)
+    const cands = [Studio.audio ? Studio.audio.currentTime : 0];
+    Studio.lines.forEach(o => { if (o.id !== line.id) cands.push(o.start, o.end); });
+    const snap = (v) => { for (const c of cands) { if (Math.abs(v - c) <= 0.15) return c; } return v; };
+    if (drag.edge === 'l') ns = snap(ns);
+    else if (drag.edge === 'r') ne = snap(ne);
+    else { const sn = snap(ns); ne += (sn - ns); ns = sn; }
+    if (ne - ns < 0.3) { if (drag.edge === 'r') ne = ns + 0.3; else if (drag.edge === 'l') ns = Math.max(0, ne - 0.3); }
     line.start = ns; line.end = ne;
     clip.style.left = `${(ns / dur) * 100}%`;
     clip.style.width = `${Math.max(1.2, ((ne - ns) / dur) * 100)}%`;
+    showTip(`${fmtT(ns)}–${fmtT(ne)} · ${(ne - ns).toFixed(1)}s`, ((ns + ne) / 2) / dur);
     Studio.drawPreview();
   });
   const finish = () => {
     if (!drag) return;
     clip.classList.remove('dragging');
     window.__syncDragging = false;
+    const t = tip(); if (t) t.style.display = 'none';
     const wasDrag = drag.moved, ns = line.start, ne = line.end;
     drag = null;
     if (wasDrag) Studio.updateLine(line.id, { start: ns, end: ne });
@@ -1068,7 +1111,7 @@ function bindClipDrag(clip, line, dur) {
 function renderLyricEditorByLines(lines, activeIdx) {
   const container = $('#lyricLines');
   container.innerHTML = lines.map((l, i) => `
-    <div class="lyric-line ${i === activeIdx ? 'active' : ''}" data-id="${l.id}">
+    <div class="lyric-line ${i === activeIdx ? 'active' : ''} ${window.__selectedLineId__ === l.id ? 'selected' : ''}" data-id="${l.id}">
       <span class="lyric-time"><input type="number" step="0.1" value="${l.start}" data-id="${l.id}" data-field="start"> → <input type="number" step="0.1" value="${l.end}" data-id="${l.id}" data-field="end"></span>
       <input type="text" class="lyric-text-input" value="${escapeHtml(l.text)}" data-id="${l.id}">
       <span class="lyric-drag" data-id="${l.id}" title="drag not available in MVP — use time inputs">⋮⋮</span>
@@ -1100,6 +1143,7 @@ function renderLyricEditorByLines(lines, activeIdx) {
       if (line) { line.text = inp.value; Studio.saveLines(); Studio.drawPreview(); }
     });
   });
+  container.querySelectorAll('input[data-id]').forEach(inp => inp.addEventListener('focus', () => selectLine(inp.dataset.id)));
   renderSyncTimeline(lines);
 }
 $('#btnAddLine').addEventListener('click', () => {
@@ -1289,6 +1333,8 @@ Studio.onTimeUpdate = (ct) => {
   renderLyricEditorByLines(Studio.lines, act);
   const ph = $('#syncPlayhead');
   if (ph && Studio.duration) ph.style.left = `${(ct / Studio.duration) * 100}%`;
+  const pht = $('#syncPlayheadTime');
+  if (pht && Studio.duration) { pht.style.left = `${Math.min(96, Math.max(4, (ct / Studio.duration) * 100))}%`; pht.textContent = Studio.mmss(ct); }
 };
 
 /* album art prompt */
