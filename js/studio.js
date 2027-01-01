@@ -381,17 +381,47 @@ export const Studio = {
   },
 
   /* ---------- lyrics timing ---------- */
-  /* Hard clamp: no lyric time may ever exceed the song's real duration. */
+  /* Hard clamp: no lyric time may ever exceed the song's real duration.
+     Also rounds to 2 decimals (no 60.0199999 artifacts) and resolves overlaps
+     by pushing each line right after the previous line's end. */
   clampLines() {
     const dur = this.maxDuration || this.duration || 0;
     if (!dur || !isFinite(dur)) return;
+    const r2 = (v) => Math.round(v * 100) / 100;
     this.lines.sort((a, b) => a.start - b.start);
     for (const l of this.lines) {
-      l.start = Math.max(0, Math.min(l.start || 0, Math.max(0, dur - 0.1)));
-      l.end = Math.max(l.start + 0.1, Math.min(l.end ?? (l.start + 4), dur));
-      if (l.end > dur) l.end = dur;
-      if (l.end <= l.start) l.end = Math.min(dur, l.start + 0.1);
+      l.start = r2(Math.max(0, Math.min(l.start || 0, Math.max(0, dur - 0.1))));
+      l.end = r2(Math.max(l.start + 0.1, Math.min(l.end ?? (l.start + 4), dur)));
     }
+    for (let i = 1; i < this.lines.length; i++) {
+      const prev = this.lines[i - 1], cur = this.lines[i];
+      if (cur.start < prev.end) {
+        const d = Math.max(0.1, cur.end - cur.start);
+        cur.start = prev.end;
+        cur.end = r2(Math.min(dur, cur.start + d));
+      }
+    }
+    for (const l of this.lines) {
+      if (l.start >= dur) l.start = r2(Math.max(0, dur - 0.2));
+      if (l.end > dur) l.end = r2(dur);
+      if (l.end <= l.start) l.end = r2(Math.min(dur, l.start + 0.1));
+    }
+  },
+  /* Neat sequential chain from idx onward: previous line ends where this one
+     starts, and every following line starts exactly at the previous end
+     (durations preserved). Used after manual edits so numbers stay tidy. */
+  neatenFrom(idx) {
+    this.lines.sort((a, b) => a.start - b.start);
+    if (idx > 0 && this.lines[idx - 1] && this.lines[idx]) {
+      this.lines[idx - 1].end = this.lines[idx].start;
+    }
+    for (let i = Math.max(1, idx); i < this.lines.length; i++) {
+      const prev = this.lines[i - 1], cur = this.lines[i];
+      const d = Math.max(0.1, cur.end - cur.start);
+      cur.start = prev.end;
+      cur.end = cur.start + d;
+    }
+    this.clampLines();
   },
   setLines(lines) {
     this.lines = lines.map((l, i) => ({

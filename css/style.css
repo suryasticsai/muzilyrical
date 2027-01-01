@@ -200,6 +200,10 @@ hr { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
 @media (max-width: 560px) {
   .footer-top { flex-direction: column; align-items: flex-start; gap: 10px; text-align: left; }
   .footer-links { flex-direction: column; }
+  .lyric-line { flex-wrap: wrap; }
+  .lyric-time { display: flex; align-items: center; gap: 4px; min-width: 0; }
+  .lyric-time input { width: 84px; }
+  .lyric-text-input { flex: 1 1 100%; order: 3; }
 }
 
 /* ---------- RAGina AI widget ---------- */

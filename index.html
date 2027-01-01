@@ -1067,6 +1067,7 @@ function tlDur() {
   return (Studio.duration && isFinite(Studio.duration)) ? Studio.duration : (song?.duration || 0);
 }
 function fmtT(sec) { return Studio.mmss(sec) + '.' + Math.floor((Math.max(0, sec) % 1) * 10); }
+function fmtNum(n) { return String(Math.round((Number(n) || 0) * 100) / 100); }
 function selectLine(id) {
   window.__selectedLineId__ = id;
   Studio.setSelectedLine(id);
@@ -1161,6 +1162,7 @@ function bindClipDrag(clip, line, dur) {
         const idx = Studio.lines.indexOf(line);
         if (idx >= 0 && Math.abs(delta) > 0.001) {
           Studio.lines.forEach((o, j) => { if (j > idx) { o.start = Math.max(0, o.start + delta); o.end = Math.max(o.start + 0.3, o.end + delta); } });
+          Studio.neatenFrom(idx);
         }
       }
       Studio.updateLine(line.id, { start: ns, end: ne });
@@ -1175,7 +1177,7 @@ function renderLyricEditorByLines(lines, activeIdx) {
   const container = $('#lyricLines');
   container.innerHTML = lines.map((l, i) => `
     <div class="lyric-line ${i === activeIdx ? 'active' : ''} ${window.__selectedLineId__ === l.id ? 'selected' : ''}" data-id="${l.id}">
-      <span class="lyric-time"><input type="number" step="0.1" value="${l.start}" data-id="${l.id}" data-field="start"> → <input type="number" step="0.1" value="${l.end}" data-id="${l.id}" data-field="end"></span>
+      <span class="lyric-time"><input type="number" step="0.01" value="${fmtNum(l.start)}" data-id="${l.id}" data-field="start"> → <input type="number" step="0.01" value="${fmtNum(l.end)}" data-id="${l.id}" data-field="end"></span>
       <input type="text" class="lyric-text-input" value="${escapeHtml(l.text)}" data-id="${l.id}">
       <span class="lyric-drag" data-id="${l.id}" title="drag not available in MVP — use time inputs">⋮⋮</span>
       <button class="lyric-play btn small" data-id="${l.id}" title="Play from here">▶</button>
@@ -1188,15 +1190,31 @@ function renderLyricEditorByLines(lines, activeIdx) {
       const line = Studio.lines.find(x => x.id === id);
       if (!line) return;
       if (field === 'start' && $('#rippleToggle')?.checked) {
-        // Ripple: this line and every following line shift by the same delta
+        // Ripple: this line and every following line shift by the same delta,
+        // then chain neatly (each start = previous end)
         const idx = Studio.lines.indexOf(line);
         const delta = val - line.start;
         if (delta) {
           Studio.lines.forEach((o, j) => {
             if (j >= idx) { o.start = Math.max(0, o.start + delta); o.end = Math.max(o.start + 0.3, o.end + delta); }
           });
+          Studio.neatenFrom(idx);
           Studio.setLines(Studio.lines);
         } else { Studio.drawPreview(); }
+        return;
+      }
+      if (field === 'end' && $('#rippleToggle')?.checked) {
+        // Editing an end: following lines ripple by the same delta and chain neatly
+        const idx = Studio.lines.indexOf(line);
+        const delta = val - line.end;
+        line.end = val;
+        if (delta && idx >= 0) {
+          Studio.lines.forEach((o, j) => {
+            if (j > idx) { o.start = Math.max(0, o.start + delta); o.end = Math.max(o.start + 0.3, o.end + delta); }
+          });
+          Studio.neatenFrom(idx + 1);
+          Studio.setLines(Studio.lines);
+        } else { Studio.saveLines(); Studio.drawPreview(); }
         return;
       }
       line[field] = val; Studio.saveLines(); Studio.drawPreview();
@@ -1470,6 +1488,7 @@ $('#btnSetFirstLine')?.addEventListener('click', async () => {
     if (j === 0 && l.kind === 'music') { l.end = Math.max(l.end + delta, v); }
     else { l.start = Math.max(0, l.start + delta); l.end = Math.max(l.start + 0.3, l.end + delta); }
   });
+  Studio.neatenFrom(firstIdx);
   Studio.setLines(lines);
   const song = songs.find(s => s.id === currentSongId);
   if (song) await updateSong(song.id, { lines }).catch(() => {});
@@ -1501,6 +1520,7 @@ $('#btnRaginaTiming')?.addEventListener('click', async () => {
     if (j === 0 && l.kind === 'music') { l.end = Math.max(l.end + delta, target); }
     else { l.start = Math.max(0, l.start + delta); l.end = Math.max(l.start + 0.3, l.end + delta); }
   });
+  Studio.neatenFrom(Studio.lines.indexOf(firstLyric));
   Studio.setLines(Studio.lines);
   await updateSong(song.id, { lines: Studio.lines }).catch(() => {});
   const vi = $('#voiceInfo');
@@ -1549,6 +1569,12 @@ $('#btnApplyLrc')?.addEventListener('click', async () => {
       else { l.start = Math.max(0, l.start + delta); l.end = Math.max(l.start + 0.3, l.end + delta); }
     });
     parsed.sort((a, b) => a.start - b.start);
+    // Neat chain: each following line starts exactly at the previous end
+    for (let i = Math.max(1, newFirstIdx); i < parsed.length; i++) {
+      const d = Math.max(0.1, parsed[i].end - parsed[i].start);
+      parsed[i].start = parsed[i - 1].end;
+      parsed[i].end = parsed[i].start + d;
+    }
     notify(`Applied with ripple: changed first line to ${fmtT(newFirst.start)} — following lines shifted ${delta > 0 ? '+' : ''}${delta.toFixed(2)}s.`, 'success', true);
   }
   Studio.setLines(parsed);

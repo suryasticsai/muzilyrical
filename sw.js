@@ -1,5 +1,5 @@
-// Muzilyrical — Service Worker v13 (network-first: updates always reach users)
-const CACHE = 'muzilyrical-v13';
+// Muzilyrical — Service Worker v14 (network-first: updates always reach users)
+const CACHE = 'muzilyrical-v14';
 const ASSETS = [
   './',
   './index.html',
