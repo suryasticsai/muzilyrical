@@ -291,9 +291,10 @@ input[type="range"] { padding: 0; accent-color: var(--accent); }
 /* Kinemaster-style sync timeline */
 .sync-timeline {
   position: relative; height: 78px; background: #0d0f17;
-  border: 1px solid var(--border); border-radius: 10px; overflow: hidden;
+  border: 1px solid var(--border); border-radius: 10px; overflow-x: auto; overflow-y: hidden;
   background-image: repeating-linear-gradient(90deg, rgba(255,255,255,0.07) 0 1px, transparent 1px 10%);
 }
+#syncInner { position: relative; height: 100%; min-width: 100%; }
 #syncRuler { position: absolute; top: 0; left: 0; right: 0; height: 16px; border-bottom: 1px solid rgba(255,255,255,0.08); }
 .sync-tick { position: absolute; top: 2px; font-size: 0.55rem; color: var(--text-muted); font-family: ui-monospace, monospace; transform: translateX(2px); }
 .sync-tick::before { content: ""; position: absolute; left: -2px; top: 9px; width: 1px; height: 5px; background: rgba(255,255,255,0.35); }
@@ -318,6 +319,45 @@ input[type="range"] { padding: 0; accent-color: var(--accent); }
 #stage { touch-action: pan-y; }
 #waveCanvas { touch-action: pan-y; }
 
+/* Panel tabs (Lyrics Studio style) */
+.rp-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.rp-tab { flex: 1 1 auto; }
+.rp-tab.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+.rp-panel { display: none; }
+.rp-panel.active { display: block; animation: fadeIn 0.25s ease; }
+
+/* Edit-lines table (Lyrics Studio style) */
+.edit-block-list { display: flex; flex-direction: column; gap: 6px; }
+.list-head { display: grid; grid-template-columns: 54px 1fr 96px 96px; gap: 6px; font-size: 0.68rem; color: var(--text-muted); padding: 0 6px; font-weight: 700; }
+.edit-block-row { display: grid; grid-template-columns: 54px 1fr 96px 96px; gap: 6px; align-items: stretch; background: var(--surface-2); border: 1px solid #242836; border-radius: 10px; padding: 6px; cursor: pointer; }
+.edit-block-row.selected { border-color: #2dd4bf; box-shadow: 0 0 0 1px rgba(45,212,191,0.5); }
+.edit-block-row.active { outline: 2px solid var(--accent); }
+.edit-block-row.dragging { opacity: 0.9; box-shadow: var(--shadow); }
+.edit-block-row textarea { min-height: 46px; resize: vertical; }
+.move-cell { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
+.move-btn { background: transparent; border: none; color: var(--text-muted); cursor: pointer; font-size: 0.65rem; padding: 2px 8px; line-height: 1; }
+.move-btn:hover:not(:disabled) { color: var(--accent-hover); }
+.move-btn:disabled { opacity: 0.25; cursor: default; }
+.move-grip { cursor: grab; font-size: 0.82rem; color: var(--accent-hover); touch-action: none; user-select: none; line-height: 1.2; }
+.move-grip:active { cursor: grabbing; }
+
+/* All-lines cards (Lyrics Studio style) */
+.block { background: var(--surface-2); border: 1px solid #242836; border-radius: 10px; padding: 8px 10px; margin-bottom: 6px; cursor: pointer; }
+.block.selected { border-color: #2dd4bf; }
+.block.active { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(124,92,255,0.35); }
+.block.music { opacity: 0.75; border-style: dashed; }
+.block-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 0.68rem; color: var(--text-muted); font-family: ui-monospace, monospace; margin-bottom: 3px; }
+.block-text { font-size: 0.88rem; }
+.block-play { padding: 2px 8px; min-height: 0; }
+
+/* Timeline transport + zoom */
+.timeline-tools-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+.timeline-tools-row input[type="range"] { width: 110px; }
+
+@media (max-width: 560px) {
+  .edit-block-row, .list-head { grid-template-columns: 46px 1fr 78px 78px; }
+}
+
 /* Sticky preview column (desktop) + mini-player bar (when scrolled away) */
 @media (min-width: 760px) {
   .studio-left { position: sticky; top: 76px; align-self: start; max-height: calc(100vh - 92px); overflow-y: auto; }
@@ -335,7 +375,6 @@ input[type="range"] { padding: 0; accent-color: var(--accent); }
 .mini-btn { flex: none; padding: 6px 10px; }
 
 /* Lyrics-Studio style right-panel tabs + preview timecode */
-.rp-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
 .rp-tab { flex: 1 1 auto; }
 .rp-tab.active { background: var(--accent); border-color: var(--accent); color: #fff; }
 .rp-panel { display: none; }

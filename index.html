@@ -210,7 +210,17 @@
           <canvas id="waveCanvas"></canvas>
           <div id="wavePlayhead"></div>
         </div>
-        <div id="syncTimeline" class="sync-timeline"><div id="syncPlayhead"></div><div id="syncPlayheadTime"></div><div id="syncDragTip" style="display:none"></div></div>
+        <div class="timeline-tools-row">
+          <button class="btn small" id="tlStart" title="Go to start">⏮</button>
+          <button class="btn small" id="tlPrev" title="Previous line">◀</button>
+          <button class="btn small primary" id="tlPlay">▶ Play</button>
+          <button class="btn small" id="tlNext" title="Next line">▶</button>
+          <span class="seek-time" id="tlReadout">0:00.00 / 0:00.00</span>
+          <span class="small">Zoom</span>
+          <input type="range" id="timelineZoom" min="100" max="400" value="100" step="10" aria-label="Timeline zoom">
+          <span class="seek-time" id="zoomVal">100%</span>
+        </div>
+        <div id="syncTimeline" class="sync-timeline" tabindex="0" aria-label="Caption timeline. Arrow keys nudge selected clip."><div id="syncInner"><div id="syncRuler"></div><div id="syncPlayhead"></div><div id="syncPlayheadTime"></div><div id="syncDragTip" style="display:none"></div></div></div>
         <p class="small hint" style="margin:0">Kinemaster-style timeline: clips show start–end time. Drag a clip left/right to re-time it (snaps to playhead &amp; neighbours), drag its edges to trim, tap a clip to select + play. Selected lyric gets a teal box on the preview — drag it there to move the words.</p>
         <div class="ctrl-row">
           <button class="btn" id="btnCaptureTime">⏺ Set line time from playhead</button>
@@ -229,8 +239,10 @@
         <!-- Lyric panel tabs (Lyrics Studio style): Selected line / Look / Text & lyrics -->
         <div class="rp-tabs">
           <button class="btn small rp-tab" data-panel="selected">Selected line</button>
-          <button class="btn small rp-tab" data-panel="look">Look</button>
+          <button class="btn small rp-tab" data-panel="look">Global style</button>
           <button class="btn small rp-tab active" data-panel="text">Text &amp; lyrics</button>
+          <button class="btn small rp-tab" data-panel="edit">Edit lines</button>
+          <button class="btn small rp-tab" data-panel="list">All lines</button>
         </div>
         <div id="panelSelected" class="rp-panel">
           <p class="small hint" id="selLineHint">Tap a lyric clip or row to select it. Drag it on the preview (teal box), or use the sliders. The blue handle moves the global anchor for all lines.</p>
@@ -254,6 +266,8 @@
             </div>
           </div>
         </div>
+        <div id="panelEdit" class="rp-panel"><div id="editBlockList" class="edit-block-list"></div></div>
+        <div id="panelList" class="rp-panel"></div>
         <!-- Step 2: Look (Shortwave-style) -->
         <div id="lookBlock" style="border-bottom:1px solid var(--border); padding-bottom:12px">
           <div class="section-title">2 · Look</div>
@@ -1442,7 +1456,7 @@ function selectLine(id) {
   window.__selectedLineId__ = id;
   Studio.setSelectedLine(id);
   document.querySelectorAll('.sync-clip').forEach(c => c.classList.toggle('selected', c.dataset.id === id));
-  document.querySelectorAll('.lyric-line').forEach(r => r.classList.toggle('selected', r.dataset.id === id));
+  document.querySelectorAll('.block, .edit-block-row').forEach(r => r.classList.toggle('selected', r.dataset.id === id));
   if (typeof syncLyricPosSliders === 'function') syncLyricPosSliders();
   // Mirror into the Selected-line panel (Lyrics Studio style)
   const line = Studio.lines.find(x => x.id === id);
@@ -1461,14 +1475,15 @@ function selectLine(id) {
 function renderSyncTimeline(lines) {
   const box = $('#syncTimeline'); if (!box) return;
   if (window.__syncDragging) return;
-  let ruler = box.querySelector('#syncRuler');
-  if (!ruler) { ruler = document.createElement('div'); ruler.id = 'syncRuler'; box.prepend(ruler); }
-  const ph = $('#syncPlayhead');
-  let pht = box.querySelector('#syncPlayheadTime');
-  if (!pht) { pht = document.createElement('div'); pht.id = 'syncPlayheadTime'; box.appendChild(pht); }
-  let tip = box.querySelector('#syncDragTip');
-  if (!tip) { tip = document.createElement('div'); tip.id = 'syncDragTip'; tip.style.display = 'none'; box.appendChild(tip); }
-  box.querySelectorAll('.sync-clip').forEach(el => el.remove());
+  const inner = box.querySelector('#syncInner') || box;
+  let ruler = inner.querySelector('#syncRuler');
+  if (!ruler) { ruler = document.createElement('div'); ruler.id = 'syncRuler'; inner.prepend(ruler); }
+  const ph = inner.querySelector('#syncPlayhead');
+  let pht = inner.querySelector('#syncPlayheadTime');
+  if (!pht) { pht = document.createElement('div'); pht.id = 'syncPlayheadTime'; inner.appendChild(pht); }
+  let tip = inner.querySelector('#syncDragTip');
+  if (!tip) { tip = document.createElement('div'); tip.id = 'syncDragTip'; tip.style.display = 'none'; inner.appendChild(tip); }
+  inner.querySelectorAll('.sync-clip').forEach(el => el.remove());
   const dur = tlDur();
   ruler.innerHTML = '';
   if (dur) {
@@ -1488,13 +1503,14 @@ function renderSyncTimeline(lines) {
     clip.dataset.id = l.id;
     clip.style.left = `${(l.start / dur) * 100}%`;
     clip.style.width = `${Math.max(1.2, ((l.end - l.start) / dur) * 100)}%`;
+    clip.tabIndex = 0;
     clip.innerHTML = `<span class="sync-edge" data-edge="l"></span><span class="sync-mid"><span class="sync-label">${escapeHtml(l.kind === 'music' ? '♪ ♪ ♪' : l.text)}</span><span class="sync-time">${fmtT(l.start)}–${fmtT(l.end)} · ${(l.end - l.start).toFixed(1)}s</span></span><span class="sync-edge" data-edge="r"></span>`;
-    box.appendChild(clip);
+    inner.appendChild(clip);
     bindClipDrag(clip, l, dur);
   });
-  if (ph) box.appendChild(ph);
-  if (pht) box.appendChild(pht);
-  if (tip) box.appendChild(tip);
+  if (ph) inner.appendChild(ph);
+  if (pht) inner.appendChild(pht);
+  if (tip) inner.appendChild(tip);
 }
 function bindClipDrag(clip, line, dur) {
   let drag = null;
@@ -1512,7 +1528,7 @@ function bindClipDrag(clip, line, dur) {
   });
   clip.addEventListener('pointermove', (e) => {
     if (!drag || !dur) return;
-    const rect = $('#syncTimeline').getBoundingClientRect();
+    const rect = ($('#syncInner') || $('#syncTimeline')).getBoundingClientRect();
     if (!rect.width) return;
     const dx = (e.clientX - drag.x0) / rect.width * dur;
     if (Math.abs(e.clientX - drag.x0) > 3) drag.moved = true;
@@ -1558,84 +1574,167 @@ function bindClipDrag(clip, line, dur) {
   clip.addEventListener('pointercancel', finish);
 }
 
-function renderLyricEditorByLines(lines, activeIdx) {
-  const container = $('#lyricLines');
-  container.innerHTML = lines.map((l, i) => `
-    <div class="lyric-line ${i === activeIdx ? 'active' : ''} ${window.__selectedLineId__ === l.id ? 'selected' : ''}" data-id="${l.id}">
-      <span class="lyric-time"><input type="text" inputmode="decimal" value="${fmtClock(l.start)}" data-id="${l.id}" data-field="start"> → <input type="text" inputmode="decimal" value="${fmtClock(l.end)}" data-id="${l.id}" data-field="end"></span>
-      <input type="text" class="lyric-text-input" value="${escapeHtml(l.text)}" data-id="${l.id}">
-      <span class="lyric-drag" data-id="${l.id}" title="drag not available in MVP — use time inputs">⋮⋮</span>
-      <button class="lyric-play btn small" data-id="${l.id}" title="Play from here">▶</button>
-      <button class="lyric-del" data-id="${l.id}">×</button>
+/* Shared manual time edit (ripple + neat chain), used by Edit-lines inputs and timeline keyboard */
+function applyTimeEdit(line, field, val) {
+  if (!line || val == null || !isFinite(val)) return;
+  if (field === 'start' && $('#rippleToggle')?.checked) {
+    const idx = Studio.lines.indexOf(line);
+    const delta = val - line.start;
+    if (delta) {
+      Studio.commitHistory();
+      Studio.lines.forEach((o, j) => { if (j >= idx) { o.start = Math.max(0, o.start + delta); o.end = Math.max(o.start + 0.3, o.end + delta); } });
+      Studio.neatenFrom(idx);
+      Studio.setLines(Studio.lines);
+    } else Studio.drawPreview();
+    return;
+  }
+  if (field === 'end' && $('#rippleToggle')?.checked) {
+    Studio.commitHistory();
+    const idx = Studio.lines.indexOf(line);
+    const delta = val - line.end;
+    line.end = val;
+    if (delta && idx >= 0) {
+      Studio.lines.forEach((o, j) => { if (j > idx) { o.start = Math.max(0, o.start + delta); o.end = Math.max(o.start + 0.3, o.end + delta); } });
+      Studio.neatenFrom(idx + 1);
+      Studio.setLines(Studio.lines);
+    } else { Studio.saveLines(); Studio.drawPreview(); }
+    return;
+  }
+  Studio.updateLine(line.id, { [field]: val });
+}
+
+/* Reorder lines (Lyrics Studio semantics): times stay in their places, texts move. */
+function moveLineTo(from, to) {
+  const sorted = [...Studio.lines].sort((a, b) => a.start - b.start);
+  if (from === to || to < 0 || to >= sorted.length) return;
+  Studio.commitHistory();
+  const places = sorted.map(l => [l.start, l.end]);
+  const moving = sorted[from];
+  const reordered = sorted.filter((_, i) => i !== from);
+  reordered.splice(to, 0, moving);
+  reordered.forEach((l, k) => { l.start = places[k][0]; l.end = places[k][1]; });
+  Studio.setLines(Studio.lines);
+  selectLine(moving.id);
+  const row = document.querySelectorAll('#editBlockList .edit-block-row')[to];
+  row?.scrollIntoView({ block: 'nearest' });
+}
+
+/* Drag a line by its number grip to reorder (row follows pointer, commit on drop) */
+function startEditReorder(e, fromIdx) {
+  if (e.button > 0) return;
+  e.preventDefault();
+  const list = $('#editBlockList');
+  const rows = [...list.querySelectorAll('.edit-block-row')];
+  const row = rows[fromIdx];
+  if (!row) return;
+  const startY = e.clientY;
+  let curTo = fromIdx;
+  window.__editDragging = true;
+  row.classList.add('dragging');
+  row.style.position = 'relative';
+  const onMove = (ev) => {
+    row.style.transform = `translateY(${ev.clientY - startY}px)`;
+    const rects = rows.map(r => r.getBoundingClientRect());
+    const found = rects.findIndex(r => ev.clientY < r.top + r.height / 2);
+    curTo = found < 0 ? rows.length - 1 : found;
+  };
+  const onUp = () => {
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', onUp);
+    window.__editDragging = false;
+    if (curTo !== fromIdx) moveLineTo(fromIdx, curTo);
+  };
+  window.addEventListener('pointermove', onMove);
+  window.addEventListener('pointerup', onUp);
+}
+
+/* Edit lines tab (Lyrics Studio style): # grip/▲▼ | Text | Start | End */
+function renderEditBlocks(lines, activeIdx) {
+  const box = $('#editBlockList');
+  if (!box) return;
+  if (window.__editDragging) return;
+  if (!lines.length) { box.innerHTML = '<div class="hint">No lines yet. Paste lyrics in Text &amp; lyrics, then Auto-sync.</div>'; return; }
+  const sorted = [...lines].sort((a, b) => a.start - b.start);
+  if (!box.dataset.headed) {
+    box.innerHTML = '<div class="hint list-hint">To change the order, drag a line by its number or use ▲ ▼. The times stay in place; the lines move.</div><div class="list-head"><span>#</span><span>Text</span><span>Start</span><span>End</span></div>';
+    box.dataset.headed = '1';
+  }
+  box.querySelectorAll('.edit-block-row').forEach(el => el.remove());
+  sorted.forEach((b, displayIndex) => {
+    const n = displayIndex + 1;
+    const row = document.createElement('div');
+    row.className = 'edit-block-row' + (b.id === window.__selectedLineId__ ? ' selected' : '') + (displayIndex === activeIdx ? ' active' : '');
+    row.dataset.id = b.id;
+    row.innerHTML = `<div class="move-cell"><button type="button" class="move-btn" data-move="-1" title="Move up" aria-label="Move line ${n} up"${displayIndex === 0 ? ' disabled' : ''}>▲</button><strong class="move-grip" title="Drag to move this line">${n}</strong><button type="button" class="move-btn" data-move="1" title="Move down" aria-label="Move line ${n} down"${displayIndex === sorted.length - 1 ? ' disabled' : ''}>▼</button></div><textarea aria-label="Text of line ${n}">${escapeHtml(b.text)}</textarea><input class="edit-start" type="text" inputmode="decimal" autocomplete="off" aria-label="Start time of line ${n}" value="${fmtClock(b.start)}"><input class="edit-end" type="text" inputmode="decimal" autocomplete="off" aria-label="End time of line ${n}" value="${fmtClock(b.end)}">`;
+    const [textInput, startInput, endInput] = row.querySelectorAll('textarea, input');
+    row.addEventListener('click', (ev) => {
+      if (ev.target.closest('textarea, input, button, .move-grip')) return;
+      selectLine(b.id);
+    });
+    row.querySelectorAll('.move-btn').forEach(btn => {
+      btn.addEventListener('click', () => moveLineTo(displayIndex, displayIndex + Number(btn.dataset.move)));
+    });
+    const grip = row.querySelector('.move-grip');
+    if (grip) grip.addEventListener('pointerdown', (e) => startEditReorder(e, displayIndex));
+    textInput.addEventListener('focus', () => selectLine(b.id));
+    textInput.addEventListener('input', () => {
+      b.text = textInput.value;
+      Studio.drawPreview();
+      renderSyncTimeline(Studio.lines);
+      renderAllLinesCards(Studio.lines, activeIdx);
+    });
+    textInput.addEventListener('change', () => { Studio.commitHistory(); b.text = textInput.value; Studio.saveLines(); });
+    for (const [input, field] of [[startInput, 'start'], [endInput, 'end']]) {
+      input.addEventListener('focus', () => selectLine(b.id));
+      input.addEventListener('change', () => {
+        const val = parseClockInput(input.value);
+        if (val == null) { input.value = fmtClock(b[field]); notify('⚠️ Use clock format like 0:27.44 (plain seconds also work).', 'warn', true); return; }
+        applyTimeEdit(b, field, val);
+      });
+    }
+    box.appendChild(row);
+  });
+}
+
+/* All lines tab (Lyrics Studio style cards) */
+function renderAllLinesCards(lines, activeIdx) {
+  const box = $('#lyricLines');
+  if (!box) return;
+  if (!lines.length) { box.innerHTML = '<div class="hint" style="padding:13px">No lines yet.</div>'; return; }
+  const sorted = [...lines].sort((a, b) => a.start - b.start);
+  box.innerHTML = sorted.map((l, i) => `
+    <div class="block ${l.id === window.__selectedLineId__ ? 'selected' : ''} ${i === activeIdx ? 'active' : ''} ${l.kind === 'music' ? 'music' : ''}" data-id="${l.id}">
+      <div class="block-top"><span>#${i + 1} · ${fmtClock(l.start)} → ${fmtClock(l.end)}</span><button type="button" class="btn small block-play" data-id="${l.id}" title="Play from here">▶</button></div>
+      <div class="block-text">${escapeHtml(l.kind === 'music' ? '♪ ♪ ♪' : l.text)}</div>
     </div>`).join('');
-  container.querySelectorAll('input').forEach(inp => {
-    inp.addEventListener('change', (e) => {
-      const id = inp.dataset.id; const field = inp.dataset.field;
-      if (field !== 'start' && field !== 'end') return; // text inputs handled below
-      const val = parseClockInput(inp.value);
-      const line = Studio.lines.find(x => x.id === id);
-      if (!line) return;
-      if (val == null || !isFinite(val)) {
-        inp.value = fmtClock(line[field]);
-        notify('⚠️ Use clock format like 0:27.44 (plain seconds like 27.44 also work).', 'warn', true);
-        return;
-      }
-      if (field === 'start' && $('#rippleToggle')?.checked) {
-        // Ripple: this line and every following line shift by the same delta,
-        // then chain neatly (each start = previous end)
-        const idx = Studio.lines.indexOf(line);
-        const delta = val - line.start;
-        if (delta) {
-          Studio.commitHistory();
-          Studio.lines.forEach((o, j) => {
-            if (j >= idx) { o.start = Math.max(0, o.start + delta); o.end = Math.max(o.start + 0.3, o.end + delta); }
-          });
-          Studio.neatenFrom(idx);
-          Studio.setLines(Studio.lines);
-        } else { Studio.drawPreview(); }
-        return;
-      }
-      if (field === 'end' && $('#rippleToggle')?.checked) {
-        Studio.commitHistory();
-        // Editing an end: following lines ripple by the same delta and chain neatly
-        const idx = Studio.lines.indexOf(line);
-        const delta = val - line.end;
-        line.end = val;
-        if (delta && idx >= 0) {
-          Studio.lines.forEach((o, j) => {
-            if (j > idx) { o.start = Math.max(0, o.start + delta); o.end = Math.max(o.start + 0.3, o.end + delta); }
-          });
-          Studio.neatenFrom(idx + 1);
-          Studio.setLines(Studio.lines);
-        } else { Studio.saveLines(); Studio.drawPreview(); }
-        return;
-      }
-      line[field] = val; Studio.saveLines(); Studio.drawPreview();
+  box.querySelectorAll('.block').forEach(card => {
+    card.addEventListener('click', (ev) => {
+      if (ev.target.closest('.block-play')) return;
+      selectLine(card.dataset.id);
+      const l = Studio.lines.find(x => x.id === card.dataset.id);
+      if (l) Studio.seek(l.start);
     });
   });
-  container.querySelectorAll('.lyric-play').forEach(btn => {
+  box.querySelectorAll('.block-play').forEach(btn => {
     btn.addEventListener('click', () => {
-      const line = Studio.lines.find(x => x.id === btn.dataset.id);
-      if (line) { Studio.seek(line.start); Studio.play(); }
+      selectLine(btn.dataset.id);
+      const l = Studio.lines.find(x => x.id === btn.dataset.id);
+      if (l) { Studio.seek(l.start); Studio.play(); }
     });
   });
-  container.querySelectorAll('.lyric-del').forEach(btn => {
-    btn.addEventListener('click', (e) => {
-      Studio.removeLine(btn.dataset.id);
-    });
-  });
-  container.querySelectorAll('.lyric-text-input').forEach(inp => {
-    inp.addEventListener('change', (e) => {
-      const line = (window.__studioLines__ || []).find(x => x.id === inp.dataset.id);
-      if (line) { Studio.commitHistory(); line.text = inp.value; Studio.saveLines(); Studio.drawPreview(); }
-    });
-  });
-  container.querySelectorAll('input[data-id]').forEach(inp => inp.addEventListener('focus', () => selectLine(inp.dataset.id)));
+}
+
+/* Master line-list renderer: Edit table + All-lines cards + timeline (keeps old call sites working) */
+function renderLyricEditorByLines(lines, activeIdx) {
+  renderEditBlocks(lines, activeIdx);
+  renderAllLinesCards(lines, activeIdx);
   renderSyncTimeline(lines);
   if (typeof syncLyricPosSliders === 'function') syncLyricPosSliders();
 }
+
 $('#btnAddLine').addEventListener('click', () => {
-  Studio.addLine();
+  const line = Studio.addLine();
+  if (line) { selectLine(line.id); showRpPanel('edit'); }
 });
 /* ---------- Shortwave step 2/3 controls: Look + Text ---------- */
 function readVideoSettings() {
@@ -1870,7 +1969,8 @@ seekSliderEl?.addEventListener('input', () => {
   const tl = $('#syncTimeline');
   let scrub = false;
   const seekFromEvent = (e) => {
-    const r = tl.getBoundingClientRect(); const dur = tlDur();
+    const inner = $('#syncInner') || tl;
+    const r = inner.getBoundingClientRect(); const dur = tlDur();
     if (!r.width || !dur) return;
     const frac = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
     Studio.seek(frac * dur);
@@ -1885,6 +1985,45 @@ seekSliderEl?.addEventListener('input', () => {
   tl?.addEventListener('pointerup', () => { scrub = false; });
   tl?.addEventListener('pointercancel', () => { scrub = false; });
 }
+
+/* Timeline transport + zoom + keyboard nudge (Lyrics Studio style) */
+$('#tlStart')?.addEventListener('click', () => Studio.seek(0));
+$('#tlPlay')?.addEventListener('click', () => { if (Studio.isPlaying) Studio.pause(); else Studio.play(); });
+$('#tlPrev')?.addEventListener('click', () => {
+  const ct = Studio.audio?.currentTime || 0;
+  const prev = [...Studio.lines].filter(l => l.start < ct - 0.25).pop();
+  Studio.seek(prev ? prev.start : 0);
+});
+$('#tlNext')?.addEventListener('click', () => {
+  const ct = Studio.audio?.currentTime || 0;
+  const next = Studio.lines.find(l => l.start > ct + 0.05);
+  if (next) Studio.seek(next.start);
+});
+$('#timelineZoom')?.addEventListener('input', (e) => {
+  const v = Number(e.target.value);
+  const inner = $('#syncInner');
+  if (inner) inner.style.width = v + '%';
+  const zv = $('#zoomVal'); if (zv) zv.textContent = v + '%';
+});
+$('#syncTimeline')?.addEventListener('keydown', (e) => {
+  const line = Studio.lines.find(x => x.id === window.__selectedLineId__);
+  if (!line) return;
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+    e.preventDefault();
+    const step = (e.shiftKey ? 0.5 : 0.05) * (e.key === 'ArrowRight' ? 1 : -1);
+    applyTimeEdit(line, 'start', line.start + step);
+  } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+    e.preventDefault();
+    const sorted = [...Studio.lines].sort((a, b) => a.start - b.start);
+    const idx = sorted.indexOf(line);
+    const nxt = sorted[idx + (e.key === 'ArrowDown' ? 1 : -1)];
+    if (nxt) { selectLine(nxt.id); Studio.seek(nxt.start); }
+  } else if (e.key === 'Enter' || e.key === ' ') {
+    e.preventDefault();
+    selectLine(line.id);
+    Studio.seek(line.start);
+  }
+});
 
 /* Set first sung line to an exact second and ripple every following line */
 $('#btnSetFirstLine')?.addEventListener('click', async () => {
@@ -2052,15 +2191,15 @@ function selDispatch(field) {
 }
 $('#selLineText')?.addEventListener('change', (e) => {
   const id = window.__selectedLineId__;
-  const inp = document.querySelector(`.lyric-line[data-id="${id}"] .lyric-text-input`);
+  const inp = document.querySelector(`.edit-block-row[data-id="${id}"] textarea`);
   if (inp) { inp.value = e.target.value; inp.dispatchEvent(new Event('change', { bubbles: true })); }
 });
 $('#selLineStart')?.addEventListener('change', (e) => {
-  const inp = document.querySelector(`.lyric-line[data-id="${window.__selectedLineId__}"] input[data-field="start"]`);
+  const inp = document.querySelector(`.edit-block-row[data-id="${window.__selectedLineId__}"] .edit-start`);
   if (inp) { inp.value = e.target.value; inp.dispatchEvent(new Event('change', { bubbles: true })); }
 });
 $('#selLineEnd')?.addEventListener('change', (e) => {
-  const inp = document.querySelector(`.lyric-line[data-id="${window.__selectedLineId__}"] input[data-field="end"]`);
+  const inp = document.querySelector(`.edit-block-row[data-id="${window.__selectedLineId__}"] .edit-end`);
   if (inp) { inp.value = e.target.value; inp.dispatchEvent(new Event('change', { bubbles: true })); }
 });
 $('#btnSelPlay')?.addEventListener('click', () => {
@@ -2120,6 +2259,7 @@ window.addEventListener('keydown', (e) => {
 Studio.onPlayState = (playing) => {
   $('#btnPlay').innerHTML = playing ? '❚❚ Pause' : '▶ Play';
   const mp = $('#miniPlay'); if (mp) mp.textContent = playing ? '❚❚' : '▶';
+  const tp = $('#tlPlay'); if (tp) tp.textContent = playing ? '❚❚ Pause' : '▶ Play';
 };
 Studio.onGlobalPosChange = (dx, dy) => {
   const gx = $('#globalPosX'), gy = $('#globalPosY');
@@ -2148,14 +2288,25 @@ Studio.onTimeUpdate = (ct) => {
   // Rebuild the line list only when the active line changes (or 2x/sec) — and never
   // while the user is typing in a lyric input (that used to wipe their edits).
   const ae = document.activeElement;
-  if (ae && ae.tagName === 'INPUT' && $('#lyricLines')?.contains(ae)) return;
+  if (ae && ae.tagName === 'INPUT' && ($('#lyricLines')?.contains(ae) || $('#editBlockList')?.contains(ae) || ae.tagName === 'TEXTAREA')) return;
   const act = Studio.lines.findIndex(l => ct >= l.start && ct <= l.end);
   const now = performance.now();
   if (act !== lastActIdx || now - lastEditorRender > 500) {
     lastActIdx = act; lastEditorRender = now;
     renderLyricEditorByLines(Studio.lines, act);
     if (act >= 0 && Studio.lines[act]) {
-      document.querySelector(`.lyric-line[data-id="${Studio.lines[act].id}"]`)?.scrollIntoView({ block: 'nearest' });
+      document.querySelector(`.block[data-id="${Studio.lines[act].id}"]`)?.scrollIntoView({ block: 'nearest' });
+      document.querySelector(`.edit-block-row[data-id="${Studio.lines[act].id}"]`)?.scrollIntoView({ block: 'nearest' });
+    }
+  }
+  // Timeline readout + follow playhead when zoomed
+  const ro = $('#tlReadout');
+  if (ro && Studio.duration) ro.textContent = `${fmtClock(ct)} / ${fmtClock(Studio.duration)}`;
+  const tlBox = $('#syncTimeline');
+  if (tlBox && Studio.duration && tlBox.scrollWidth > tlBox.clientWidth + 4) {
+    const px = (ct / Studio.duration) * tlBox.scrollWidth;
+    if (px < tlBox.scrollLeft || px > tlBox.scrollLeft + tlBox.clientWidth) {
+      tlBox.scrollLeft = Math.max(0, px - tlBox.clientWidth / 2);
     }
   }
 };
@@ -2341,7 +2492,7 @@ $('#miniSeek')?.addEventListener('input', (e) => {
 /* ---------- Right-panel tabs: Selected line / Look / Text & lyrics (Lyrics Studio style) ---------- */
 function showRpPanel(name) {
   document.querySelectorAll('.rp-tab').forEach(b => b.classList.toggle('active', b.dataset.panel === name));
-  const map = { selected: '#panelSelected', look: '#panelLook', text: '#panelText' };
+  const map = { selected: '#panelSelected', look: '#panelLook', text: '#panelText', edit: '#panelEdit', list: '#panelList' };
   Object.entries(map).forEach(([k, sel]) => { const el = $(sel); if (el) el.classList.toggle('active', k === name); });
 }
 
@@ -2372,6 +2523,8 @@ window.addEventListener('DOMContentLoaded', async () => {
     if (rightCol) { rightCol.appendChild(pLook); rightCol.appendChild(pText); }
     const posBlock = $('#lyricPosBlock'), selBox = $('#selLineBox');
     if (posBlock && selBox) selBox.appendChild(posBlock);
+    const ll = $('#lyricLines'), pl = $('#panelList');
+    if (ll && pl) pl.appendChild(ll);
     document.querySelectorAll('.rp-tab').forEach(b => b.addEventListener('click', () => showRpPanel(b.dataset.panel)));
     showRpPanel('text');
   } catch (e) { console.error('panel layout failed', e); }
