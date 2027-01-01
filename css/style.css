@@ -107,6 +107,10 @@ textarea { resize: vertical; min-height: 90px; font-family: ui-monospace, SFMono
 .song-meta .muted { color: var(--text-muted); font-size: 0.76rem; }
 .song-prog { margin-top: 6px; height: 6px; background: #1c1f2a; border: 1px solid var(--border); border-radius: 4px; overflow: hidden; }
 .song-prog-bar { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-hover)); width: 0%; transition: width 0.3s; }
+/* Song cover art */
+.song-cover-wrap { width: 56px; height: 56px; flex-shrink: 0; border-radius: 10px; overflow: hidden; border: 1px solid var(--border); background: #0f111a; display: grid; place-items: center; }
+.song-cover { width: 100%; height: 100%; object-fit: cover; display: block; }
+.song-cover-empty { font-size: 26px; color: var(--accent); }
 .song-actions { display: flex; gap: 6px; justify-content: flex-end; }
 .status { font-size: 0.78rem; padding: 2px 8px; border-radius: 6px; background: #1c1f2a; border: 1px solid var(--border); color: var(--text-muted); white-space: nowrap; }
 .status.ok { color: var(--success); border-color: #226a3d; background: #13281a; }

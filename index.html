@@ -317,16 +317,18 @@ function renderSongs() {
 
 function songCardHtml(s) {
   const statusCls = { pending:'info', downloading:'info', downloaded:'ok', blocked:'err', imported:'ok' }[s.status] || 'info';
-  const statusTxt = { pending:'Pending', downloading:'Downloading…', downloaded:'Downloaded', blocked:'Blocked (CORS)', imported:'Imported' }[s.status] || s.status;
+  const statusTxt = { pending:'Queued', downloading:'Downloading…', downloaded:'Ready', blocked:'Fetch failed', imported:'Imported' }[s.status] || s.status;
   const prog = s.progress ? `<div class="song-prog"><div class="song-prog-bar" style="width:${s.progress}%"></div></div>` : '';
-  const hasMp3 = s.status === 'downloaded' ? '' : `
+  const cover = s.coverUrl ? `<img class="song-cover" src="${escapeHtml(s.coverUrl)}" alt="cover" onerror="this.style.display='none'">` : `<div class="song-cover song-cover-empty">♪</div>`;
+  const hasAudio = s.status === 'downloaded';
+  const actions = hasAudio ? `` : `
     <div class="row gap-8" style="margin-top:8px">
-      <button class="btn small btn-download" data-id="${s.id}">Download MP3</button>
-      <button class="btn small btn-import" data-id="${s.id}">Upload/Import MP3…</button>
+      <button class="btn small btn-download" data-id="${s.id}">🎵 Fetch audio</button>
+      <button class="btn small btn-import" data-id="${s.id}">📁 Upload MP3/M4A…</button>
     </div>`;
   return `
     <div class="song-card" data-id="${s.id}">
-      <div class="song-id">${s.uuid}</div>
+      <div class="song-cover-wrap">${cover}</div>
       <div class="song-meta">
         <div style="font-weight:700">${escapeHtml(s.title || 'Untitled')}</div>
         <div class="muted">${escapeHtml(s.author || config.author)} — ${escapeHtml(config.label)} · ${songFolder(s, config)}</div>
@@ -334,8 +336,8 @@ function songCardHtml(s) {
       </div>
       <div class="song-actions">
         <span class="status ${statusCls}">${statusTxt}</span>
-        ${hasMp3}
-        ${s.status === 'downloaded' ? `<button class="btn small btn-save" data-id="${s.id}">Save MP3…</button>` : ''}
+        ${actions}
+        ${hasAudio ? `<button class="btn small btn-save" data-id="${s.id}">💾 Save audio…</button>` : ''}
       </div>
     </div>
     <div class="song-lyrics" id="lyrics-${s.id}" style="display:none;margin-top:10px;padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--surface-2)">
@@ -475,11 +477,18 @@ $('#btnParseLinks').addEventListener('click', async () => {
   for (const u of uuids) {
     const exists = songs.find(s => s.uuid === u.uuid);
     if (exists) continue;
-    await addSong({ uuid: u.uuid, title: 'Untitled', author: config.author, status: 'pending', source: u.source });
+    const song = await addSong({ uuid: u.uuid, title: 'Untitled', author: config.author, status: 'pending', source: u.source });
+    songs = await loadSongs();
+    renderSongs();
+    // Auto-download the audio from the Suno link (no plugin needed)
+    await downloadSong(song, (p) => {
+      const bar = $(`.song-card[data-id="${song.id}"] .song-prog-bar`);
+      if (bar) bar.style.width = `${p}%`;
+    });
+    songs = await loadSongs();
+    renderSongs();
   }
-  songs = await loadSongs();
-  renderSongs();
-  toast(`Added ${uuids.length} song(s)`);
+  toast(`Processed ${uuids.length} song(s)`);
 });
 
 /* ---------- studio ---------- */
