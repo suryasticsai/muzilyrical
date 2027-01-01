@@ -3,12 +3,14 @@
 // Working no-plugin audio fetch from a public Suno link:
 //   1. oEmbed API  https://studio-api-prod.suno.com/api/oembed?url=<song page>
 //      -> title (CORS-open, works from GitHub Pages)
-//   2. Public song page embeds an unsigned CloudFront clip URL:
-//      https://d2lwuy8qc234o3.cloudfront.net/1/clip/<uuid>.m4a
-//      CloudFront sends access-control-allow-origin: *  -> fetchable from browser
-//   3. Fallbacks: cdn1.suno.ai/{uuid}.mp4  ->  cdn1.suno.ai/{uuid}.mp3 (often 403 now)
+//   2. CloudFront clip stream is ENCRYPTED — decrypted via Suno rights flow
+//      (POST /a/api/mango/rights -> AES-GCM unwrap -> AES-CTR; see fetchDecryptedAudio).
+//      Rights endpoint has no CORS today, so browsers may fall back to (3).
+//   3. Fallbacks: cdn1.suno.ai/{uuid}.mp3/mp4 wherever served unencrypted (often 403).
+//   Reliable repo path: Actions "Fetch song metadata" decrypts server-side and
+//   commits a playable .m4a + metadata into library/ (see scripts/fetch_metadata.py).
 // If everything fails, user can Upload MP3/M4A file — studio works the same.
-import { updateSong, db } from './config.js';
+import { updateSong, db, audioMimeForName, normalizeAudioBlob } from './config.js';
 
 let toast = (msg, type = 'info') => { }; // wired by app.js
 let notify = (msg, type = 'info', closable = true) => { }; // closable notification boxes
@@ -137,6 +139,74 @@ async function fetchPageMeta(uuid, signal) {
   } catch (_) { return null; }
 }
 
+/* Suno encrypts its CloudFront audio stream. Decrypt flow (same as the open-source
+   suno-downloader JS library): POST /a/api/mango/rights -> SHA-256(glt) wrapping key
+   -> AES-GCM-unwrap content key+IV (AAD = song uuid) -> AES-CTR-decrypt the stream.
+   Note: the rights endpoint sends no CORS headers today, so in a browser this may
+   be blocked — the GitHub Actions metadata fetcher does the same decrypt server-side
+   and saves a playable .m4a into the repo library. */
+function b64urlToBytes(s) {
+  const b64 = String(s).replace(/-/g, '+').replace(/_/g, '/');
+  const pad = b64.length % 4 ? '='.repeat(4 - (b64.length % 4)) : '';
+  return Uint8Array.from(atob(b64 + pad), c => c.charCodeAt(0));
+}
+
+function detectAudioFormat(bytes) {
+  if (bytes.length >= 12 && bytes[4] === 0x66 && bytes[5] === 0x74 && bytes[6] === 0x79 && bytes[7] === 0x70) return { ext: 'm4a', mime: 'audio/mp4' };
+  if (bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3) return { ext: 'webm', mime: 'audio/webm' };
+  if ((bytes[0] === 0x49 && bytes[1] === 0x44 && bytes[2] === 0x33) || (bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0)) return { ext: 'mp3', mime: 'audio/mpeg' };
+  if (bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46) return { ext: 'wav', mime: 'audio/wav' };
+  throw new Error('Decrypted audio is not a recognized format');
+}
+
+export async function fetchDecryptedAudio(uuid, onProgress, signal) {
+  const subtle = (typeof crypto !== 'undefined') ? crypto.subtle : null;
+  if (!subtle) throw new Error('WebCrypto unavailable in this browser');
+  const rightsRes = await fetch('https://suno.com/a/api/mango/rights', {
+    method: 'POST', mode: 'cors', signal,
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ content_params: { content_id: uuid, content_type: 'clip' } })
+  });
+  if (!rightsRes.ok) throw new Error(`Suno rights HTTP ${rightsRes.status}`);
+  const rights = await rightsRes.json();
+  if (!rights?.glt || !rights?.key || !rights?.iv) throw new Error('Suno rights response incomplete');
+
+  const hash = await subtle.digest('SHA-256', new TextEncoder().encode(rights.glt));
+  const wrapKey = await subtle.importKey('raw', hash, 'AES-GCM', false, ['decrypt']);
+  const aad = new TextEncoder().encode(uuid);
+  const unwrap = async (v) => {
+    const bytes = b64urlToBytes(v);
+    if (bytes.length < 28) throw new Error('Incomplete wrapped key');
+    return new Uint8Array(await subtle.decrypt({ name: 'AES-GCM', iv: bytes.subarray(0, 12), additionalData: aad }, wrapKey, bytes.subarray(12)));
+  };
+  const keyBytes = await unwrap(rights.key);
+  const ivBytes = await unwrap(rights.iv);
+  if (![16, 24, 32].includes(keyBytes.length) || ivBytes.length !== 16) throw new Error('Invalid content key/IV');
+
+  // Download the encrypted stream with progress (0-80%), then decrypt (80-100%)
+  const res = await fetch(cloudFrontM4a(uuid), { mode: 'cors', signal });
+  if (!res.ok) throw new Error(`Audio CDN HTTP ${res.status}`);
+  const total = Number(res.headers.get('content-length') || 0);
+  const reader = res.body.getReader();
+  const chunks = []; let received = 0;
+  while (true) {
+    if (signal?.aborted) throw new Error('aborted');
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value); received += value.length;
+    if (onProgress && total) onProgress(Math.min(80, Math.round((received / total) * 80)));
+  }
+  const enc = new Uint8Array(received);
+  let off = 0;
+  for (const c of chunks) { enc.set(c, off); off += c.length; }
+  onProgress?.(85);
+  const ckey = await subtle.importKey('raw', keyBytes, 'AES-CTR', false, ['decrypt']);
+  const plain = new Uint8Array(await subtle.decrypt({ name: 'AES-CTR', counter: ivBytes, length: 128 }, ckey, enc));
+  onProgress?.(100);
+  const fmt = detectAudioFormat(plain);
+  return { blob: new Blob([plain], { type: fmt.mime }), url: cloudFrontM4a(uuid), contentType: fmt.mime, format: fmt };
+}
+
 /* Fetch a public Suno song's audio + metadata from the link alone. */
 export async function fetchSunoSong(uuid, onProgress, signal) {
   if (!UUID_RE.test(uuid)) throw new Error('Invalid Suno song UUID');
@@ -147,14 +217,24 @@ export async function fetchSunoSong(uuid, onProgress, signal) {
   ]);
   const title = (pageMeta && pageMeta.title) || (titleInfo && titleInfo.title) || `Suno Song ${uuid.slice(0, 8)}`;
 
-  // Audio candidates: CloudFront m4a (works, CORS open) -> CDN mp4 -> CDN mp3 (often 403)
-  const candidates = [cloudFrontM4a(uuid), cdnMp4(uuid), cdnMp3(uuid)];
-  const { blob, url, contentType } = await tryAudioCandidates(candidates, onProgress, signal);
+  // 1) Decrypt the CloudFront stream (the only playable source when CDN files are signed)
+  // 2) Fall back to plain CDN mp3/mp4 wherever they are served unencrypted
+  let blob = null, url = '', contentType = '', fmt = null, lastErr = null;
+  try {
+    const dec = await fetchDecryptedAudio(uuid, onProgress, signal);
+    blob = dec.blob; url = dec.url; contentType = dec.contentType; fmt = dec.format;
+  } catch (e) {
+    lastErr = e.message;
+    const got = await tryAudioCandidates([cdnMp3(uuid), cdnMp4(uuid)], onProgress, signal).catch(err => { throw new Error(`${lastErr}; CDN fallback: ${err.message}`); });
+    blob = got.blob; url = got.url; contentType = got.contentType;
+  }
 
-  const ext = url.endsWith('.m4a') || contentType.includes('mp4') ? 'm4a' : (contentType.includes('mpeg') || url.endsWith('.mp3') ? 'mp3' : 'audio');
-  const file = new File([blob], `${safeTitle(title)}.${ext}`, { type: contentType });
+  const ext = fmt ? fmt.ext : (url.endsWith('.m4a') || contentType.includes('mp4') ? 'm4a' : (contentType.includes('mpeg') || url.endsWith('.mp3') ? 'mp3' : 'audio'));
+  const mime = audioMimeForName(`x.${ext}`, contentType || 'audio/mpeg');
+  const normBlob = normalizeAudioBlob(blob, `x.${ext}`) || new Blob([blob], { type: mime });
+  const file = new File([normBlob], `${safeTitle(title)}.${ext}`, { type: mime });
   return {
-    blob, file, url, title, uuid, meta: pageMeta,
+    blob: normBlob, file, url, title, uuid, meta: pageMeta,
     coverUrl: (pageMeta && pageMeta.imageLargeUrl) || coverUrl(uuid),
     sourceUrl: url,
     fetchedAt: Date.now(),
@@ -234,7 +314,7 @@ export async function downloadSong(song, onProgress) {
 /* Manual MP3/M4A/WAV import: user picks a file. */
 export async function importMp3File(songId, file) {
   const ab = await file.arrayBuffer();
-  const blob = new Blob([ab], { type: file.type || 'audio/mpeg' });
+  const blob = new Blob([ab], { type: audioMimeForName(file.name, file.type || 'audio/mpeg') });
   const name = file.name;
   await updateSong(songId, {
     status: 'downloaded',

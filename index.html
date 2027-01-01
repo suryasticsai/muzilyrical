@@ -179,6 +179,14 @@
         <!-- Step 2: Look (Shortwave-style) -->
         <div style="border-bottom:1px solid var(--border); padding-bottom:12px">
           <div class="section-title">2 · Look</div>
+          <div class="ctrl-row" style="margin:0 0 10px">
+            <button class="btn small tpl-btn" data-tpl="neon">Neon Ring</button>
+            <button class="btn small tpl-btn" data-tpl="kinetic">Kinetic Pop</button>
+            <button class="btn small tpl-btn" data-tpl="minimal">Minimal Poster</button>
+            <button class="btn small tpl-btn" data-tpl="cinematic">Cinematic Gold</button>
+            <button class="btn small tpl-btn" data-tpl="karaoke">Karaoke Night</button>
+          </div>
+          <p class="small hint" style="margin:0 0 8px">HyperFrames-inspired one-tap looks (deterministic frame styles) — then tweak anything below.</p>
           <div class="row gap-8">
             <div><label>Visualizer</label>
               <select id="vizStyle">
@@ -275,6 +283,14 @@
                 <option value="line">Full line</option>
               </select></div>
             <div><label style="display:flex;gap:8px;align-items:center;padding-bottom:8px"><input type="checkbox" id="karaokeToggle" style="width:auto"> Karaoke preview <span class="small">(soften center vocals while practicing)</span></label></div>
+          </div>
+          <div class="row gap-8" style="margin-top:8px;align-items:end">
+            <div><label>Lyric entrance</label>
+              <select id="lyricAnim">
+                <option value="pop" selected>Pop</option><option value="fade">Fade</option>
+                <option value="slide">Slide up</option><option value="none">None</option>
+              </select></div>
+            <div></div>
           </div>
           <p class="small" id="voiceInfo" style="color:var(--accent-hover)"></p>
           <pre id="lrcPreview" class="lrc-preview" style="display:none"></pre>
@@ -1161,6 +1177,7 @@ function readVideoSettings() {
     titleScale: Number($('#titleSize')?.value || 100) / 100,
     lyricScale: Number($('#lyricSize')?.value || 100) / 100,
     lyricStyle: $('#lyricStyle')?.value || 'karaoke',
+    lyricAnim: $('#lyricAnim')?.value || 'pop',
     coverShape: $('#coverShape')?.value || 'rounded',
     lyricPos: $('#lyricPos')?.value || 'bottom'
   };
@@ -1173,6 +1190,7 @@ function applyVideoSettings(s) {
   set('#coverSize', s.coverSize); set('#titleSize', s.titleScale ? Math.round(s.titleScale * 100) : null);
   set('#lyricSize', s.lyricScale ? Math.round(s.lyricScale * 100) : null);
   set('#lyricStyle', s.lyricStyle);
+  set('#lyricAnim', s.lyricAnim);
   set('#coverShape', s.coverShape); set('#lyricPos', s.lyricPos);
   $('#coverSizeVal').textContent = `${$('#coverSize')?.value || 100}%`;
   $('#titleSizeVal').textContent = `${$('#titleSize')?.value || 100}%`;
@@ -1190,9 +1208,25 @@ function syncVideoSettings() {
   const song = songs.find(x => x.id === currentSongId);
   if (song) updateSong(song.id, { videoSettings: s }).catch(() => {});
 }
-['vizStyle','fxStyle','vizColor','bgMode','vidFont','lyricStyle','coverShape','lyricPos'].forEach(id => $('#' + id)?.addEventListener('change', syncVideoSettings));
+['vizStyle','fxStyle','vizColor','bgMode','vidFont','lyricStyle','lyricAnim','coverShape','lyricPos'].forEach(id => $('#' + id)?.addEventListener('change', syncVideoSettings));
 ['vidTitle','vidArtist','vidHandle'].forEach(id => $('#' + id)?.addEventListener('input', syncVideoSettings));
 ['coverSize','titleSize','lyricSize'].forEach(id => $('#' + id)?.addEventListener('input', syncVideoSettings));
+
+/* HyperFrames-inspired one-tap looks: deterministic bundles applied to the same controls */
+const TEMPLATES = {
+  neon: { vizStyle: 'ring', fx: 'none', color: '#7c5cff', font: 'pop', coverShape: 'circle', bgMode: 'blur', lyricStyle: 'karaoke', lyricPos: 'bottom', lyricAnim: 'pop', coverSize: 100, titleScale: 1, lyricScale: 1 },
+  kinetic: { vizStyle: 'bars', fx: 'sparkle', color: '#f472b6', font: 'impact', coverShape: 'rounded', bgMode: 'blur', lyricStyle: 'karaoke', lyricPos: 'bottom', lyricAnim: 'pop', coverSize: 85, titleScale: 1.1, lyricScale: 1.1 },
+  minimal: { vizStyle: 'none', fx: 'film', color: '#ffffff', font: 'serif', coverShape: 'square', bgMode: 'full', lyricStyle: 'line', lyricPos: 'top', lyricAnim: 'fade', coverSize: 100, titleScale: 0.9, lyricScale: 0.95 },
+  cinematic: { vizStyle: 'wave', fx: 'bokeh', color: '#f59e0b', font: 'serif', coverShape: 'rounded', bgMode: 'blur', lyricStyle: 'line', lyricPos: 'center', lyricAnim: 'slide', coverSize: 70, titleScale: 1, lyricScale: 1 },
+  karaoke: { vizStyle: 'particles', fx: 'star', color: '#22d3ee', font: 'rounded', coverShape: 'rounded', bgMode: 'blur', lyricStyle: 'karaoke', lyricPos: 'bottom', lyricAnim: 'pop', coverSize: 90, titleScale: 1, lyricScale: 1.15 }
+};
+document.querySelectorAll('.tpl-btn').forEach(b => b.addEventListener('click', () => {
+  const t = TEMPLATES[b.dataset.tpl];
+  if (!t) return;
+  applyVideoSettings(t);
+  syncVideoSettings();
+  notify(`Template “${b.textContent.trim()}” applied — tweak anything below, it saves per song.`, 'success', true);
+}));
 
 /* Step 1: upload + drag & drop onto the preview (Shortwave-style) */
 $('#btnStudioUpload')?.addEventListener('click', () => $('#mp3FileInput').click());
@@ -1325,16 +1359,27 @@ $('#btnCaptureTime').addEventListener('click', () => {
 });
 
 /* playback */
-$('#btnPlay').addEventListener('click', () => Studio.play());
+$('#btnPlay').addEventListener('click', () => { if (Studio.isPlaying) Studio.pause(); else Studio.play(); });
 $('#btnPause').addEventListener('click', () => Studio.pause());
 $('#btnStop').addEventListener('click', () => Studio.stop());
+Studio.onPlayState = (playing) => { $('#btnPlay').innerHTML = playing ? '❚❚ Pause' : '▶ Play'; };
+Studio.onError = (msg) => notify(`❌ ${escapeHtml(msg)}<br><small>Tip: use the repo-library copy (Actions-fetched .m4a) or re-upload as MP3.</small>`, 'error', true);
+let lastActIdx = -2, lastEditorRender = 0;
 Studio.onTimeUpdate = (ct) => {
-  const act = Studio.lines.findIndex(l => ct >= l.start && ct <= l.end);
-  renderLyricEditorByLines(Studio.lines, act);
   const ph = $('#syncPlayhead');
   if (ph && Studio.duration) ph.style.left = `${(ct / Studio.duration) * 100}%`;
   const pht = $('#syncPlayheadTime');
   if (pht && Studio.duration) { pht.style.left = `${Math.min(96, Math.max(4, (ct / Studio.duration) * 100))}%`; pht.textContent = Studio.mmss(ct); }
+  // Rebuild the line list only when the active line changes (or 2x/sec) — and never
+  // while the user is typing in a lyric input (that used to wipe their edits).
+  const ae = document.activeElement;
+  if (ae && ae.tagName === 'INPUT' && $('#lyricLines')?.contains(ae)) return;
+  const act = Studio.lines.findIndex(l => ct >= l.start && ct <= l.end);
+  const now = performance.now();
+  if (act !== lastActIdx || now - lastEditorRender > 500) {
+    lastActIdx = act; lastEditorRender = now;
+    renderLyricEditorByLines(Studio.lines, act);
+  }
 };
 
 /* album art prompt */
@@ -1379,6 +1424,7 @@ $('#btnExportRecord').addEventListener('click', async () => {
   const fade = Number($('#expFade').value || 1);
   const lines = Studio.lines || [];
   const cover = Exporter.coverImg ? await coverBlobFromImg() : null;
+  Studio.pause(); // avoid double audio while recording
 
   $('#btnExportRecord').disabled = true;
   $('#btnExportStop').disabled = false;

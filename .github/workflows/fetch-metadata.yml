@@ -28,6 +28,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Install crypto library (for Suno audio decryption)
+        run: pip install --quiet cryptography
+
       - name: Fetch metadata + lyrics from Suno
         run: |
           ARGS=(--song "${{ inputs.song }}")

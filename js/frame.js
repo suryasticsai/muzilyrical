@@ -11,6 +11,7 @@ export const VIDEO_DEFAULTS = {
   coverSize: 100,
   bgMode: 'blur',
   lyricStyle: 'karaoke',
+  lyricAnim: 'pop',
   coverShape: 'rounded',
   lyricPos: 'bottom'
 };
@@ -277,10 +278,21 @@ export function drawVideoFrame(ctx, o) {
   // No line active (intro/outro/instrumental gaps) => nothing shown.
   const line = (o.lines || []).find(l => t >= l.start && t <= l.end);
   if (line && line.text) {
-    const fs = Math.round(w / 17) * s.lyricScale;
-    ctx.font = font(fs);
+    const fs0 = Math.round(w / 17) * s.lyricScale;
+    ctx.font = font(fs0);
     const ox = (line.dx || 0) * w, oy = (line.dy || 0) * h;
-    const ty = (s.lyricPos === 'center' ? h * 0.52 : s.lyricPos === 'top' ? h * 0.18 : h * 0.68) + oy;
+    let ty = (s.lyricPos === 'center' ? h * 0.52 : s.lyricPos === 'top' ? h * 0.18 : h * 0.68) + oy;
+    // HyperFrames-style seekable entrance animation for the lyric line
+    const age = Math.max(0, t - line.start);
+    const ap = Math.min(1, age / 0.35);
+    const easeOutBack = (x) => 1 + 2.70158 * Math.pow(x - 1, 3) + 1.70158 * Math.pow(x - 1, 2);
+    let animAlpha = 1, animScale = 1;
+    if (s.lyricAnim === 'fade') animAlpha = ap;
+    else if (s.lyricAnim === 'slide') { animAlpha = ap; ty += (1 - ap) * fs0 * 0.7; }
+    else if (s.lyricAnim === 'pop') { animAlpha = Math.min(1, ap * 1.5); animScale = 0.78 + 0.22 * easeOutBack(ap); }
+    const prevAlpha = ctx.globalAlpha;
+    ctx.globalAlpha = prevAlpha * animAlpha;
+    const fs = fs0 * animScale;
     let selRect = null;
     if (line.kind === 'music') {
       // Instrumental cue: musical notes only, soft lavender, no words
@@ -330,6 +342,7 @@ export function drawVideoFrame(ctx, o) {
       ctx.fillText(line.text, w / 2 + ox, ty + fs * 0.04, w * 0.88);
       ctx.textBaseline = 'alphabetic';
     }
+    ctx.globalAlpha = prevAlpha;
     // Kinemaster-style selection box around the active lyric when selected in Studio
     if (o.selectedId && line.id === o.selectedId && selRect) {
       ctx.save();

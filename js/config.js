@@ -122,6 +122,26 @@ export function songFolder(song, cfg) {
   return `${cfg.libraryFolder || 'Music Library'}/${safe(author)} — ${safe(label)}/${safe(song.title || song.id)}`;
 }
 
+/* Correct MIME type for an audio file name (CloudFront serves octet-stream,
+   which some Android browsers refuse for <audio> playback). */
+export function audioMimeForName(name, fallback = '') {
+  const ext = String(name || '').split('.').pop().toLowerCase();
+  if (ext === 'm4a') return 'audio/mp4';
+  if (ext === 'webm') return 'audio/webm';
+  if (ext === 'ogg') return 'audio/ogg';
+  if (ext === 'wav') return 'audio/wav';
+  if (ext === 'mp3') return 'audio/mpeg';
+  if (ext === 'mp4') return 'video/mp4';
+  return fallback;
+}
+
+export function normalizeAudioBlob(blob, filename) {
+  if (!blob) return blob;
+  const mime = audioMimeForName(filename, '');
+  if (!mime || blob.type === mime) return blob;
+  return new Blob([blob], { type: mime });
+}
+
 /* ---------------- Songs ---------------- */
 export function makeSongId() {
   return 'song_' + Date.now() + '_' + Math.random().toString(36).slice(2, 9);

@@ -1,5 +1,5 @@
 // Muzilyrical — Studio: waveform, playback, lyrics timing editor, Shortwave-style preview
-import { updateSong } from './config.js';
+import { updateSong, normalizeAudioBlob } from './config.js';
 import { drawVideoFrame, VIDEO_DEFAULTS } from './frame.js';
 
 export const Studio = {
@@ -19,6 +19,8 @@ export const Studio = {
   isPlaying: false,
   onTimeUpdate: null,  // callback(currentTime)
   onLineChange: null,  // callback(lines)
+  onPlayState: null,   // callback(isPlaying)
+  onError: null,       // callback(message)
   // Shortwave-style preview state
   waveCanvas: null, waveCtx: null, waveW: 0, waveH: 0,
   settings: { ...VIDEO_DEFAULTS },
@@ -40,7 +42,12 @@ export const Studio = {
       this.drawWaveform();
     });
     this.audio.addEventListener('timeupdate', () => this.onTime());
-    this.audio.addEventListener('ended', () => { this.isPlaying = false; this.drawPlayhead(); });
+    this.audio.addEventListener('ended', () => { this.isPlaying = false; this.onPlayState?.(false); this._stopKaraokeSource(); this.drawPlayhead(); this.drawPreview(); });
+    this.audio.addEventListener('error', () => {
+      if (this.audio.error && this.audio.src) {
+        this.onError?.(`Audio element error (code ${this.audio.error.code}) while loading "${this.currentSong?.title || 'song'}". The file may be encrypted or unsupported — try Upload MP3 or the repo-library copy.`);
+      }
+    });
 
     // click waveform to seek
     const seekTarget = this.waveCanvas || this.canvas;
@@ -71,16 +78,25 @@ export const Studio = {
       const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
       telopDrag.line.dx = clamp(telopDrag.dx + (p.x - telopDrag.x), -0.45, 0.45);
       telopDrag.line.dy = clamp(telopDrag.dy + (p.y - telopDrag.y), -0.35, 0.35);
+      if (Math.abs(p.x - telopDrag.x) + Math.abs(p.y - telopDrag.y) > 0.01) telopDrag.moved = true;
       this.drawPreview();
     });
     const endTelopDrag = () => {
       if (!telopDrag) return;
       const l = telopDrag.line;
+      const moved = telopDrag.moved;
       telopDrag = null;
+      if (moved) this._telopDraggedAt = Date.now();
       this.updateLine(l.id, { dx: l.dx, dy: l.dy });
     };
     this.canvas.addEventListener('pointerup', endTelopDrag);
     this.canvas.addEventListener('pointercancel', endTelopDrag);
+    // Tap preview = play/pause (unless that tap was a telop drag)
+    this.canvas.addEventListener('click', () => {
+      if (Date.now() - (this._telopDraggedAt || 0) < 350) return;
+      if (!this.audio.src) return;
+      if (this.audio.paused) this.play(); else this.pause();
+    });
 
     window.addEventListener('resize', () => this.resize());
     this.resize();
@@ -109,15 +125,19 @@ export const Studio = {
   /* ---------- load song ---------- */
   async loadSong(song) {
     if (!song.mp3Blob) throw new Error('No MP3 for this song');
-    this.stop();
-    const url = URL.createObjectURL(song.mp3Blob);
+    try { this.stop(); } catch (_) {}
+    // Normalize MIME (m4a blobs from CloudFront arrive as octet-stream, which
+    // some Android browsers refuse to play through <audio>)
+    const blob = normalizeAudioBlob(song.mp3Blob, song.mp3Name);
+    const url = URL.createObjectURL(blob);
     this.audio.src = url;
-    this.audio.load();
+    this.audio.preload = 'auto';
+    try { this.audio.load(); } catch (_) {}
     this.currentSong = song;
 
     // decode for waveform + voice analysis (playback via <audio> must survive decode failures)
     this.ac = new (window.AudioContext || window.webkitAudioContext)();
-    const ab = await song.mp3Blob.arrayBuffer();
+    const ab = await blob.arrayBuffer();
     let buf = null;
     try {
       this.ac.resume?.();
@@ -240,14 +260,26 @@ export const Studio = {
 
   /* ---------- playback ---------- */
   play() {
-    if (!this.audio.src) return;
+    if (!this.audio.src) { this.onError?.('No audio loaded — load a song first.'); return; }
+    try { this.ac?.resume?.(); } catch (_) {}
     const p = this.audio.paused ? this.audio.play() : Promise.resolve();
-    p.then(() => { this.isPlaying = true; if (this.karaoke) this._startKaraokeSource(); this.tick(); }).catch(() => {});
+    p.then(() => {
+      this.isPlaying = true;
+      this.onPlayState?.(true);
+      if (this.karaoke) this._startKaraokeSource();
+      this.tick();
+    }).catch((err) => {
+      this.isPlaying = false;
+      this.onPlayState?.(false);
+      const code = this.audio.error?.code;
+      const hints = { 1: 'playback aborted', 2: 'network error loading audio', 3: 'decode error — file may be corrupted or encrypted', 4: 'format not supported by this browser (try MP3 upload or the repo-library copy)' };
+      this.onError?.(`${err?.name || 'Playback failed'}${code ? ' (media error ' + code + ': ' + (hints[code] || '') + ')' : ''}: ${err?.message || err}`);
+    });
   },
-  pause() { this.audio.pause(); this._stopKaraokeSource(); this.isPlaying = false; cancelAnimationFrame(this.rafId); },
-  stop() { this.pause(); this.audio.currentTime = 0; this.drawPlayhead(); this.drawPreview(); },
+  pause() { try { this.audio.pause(); } catch (_) {} this._stopKaraokeSource(); this.isPlaying = false; this.onPlayState?.(false); cancelAnimationFrame(this.rafId); },
+  stop() { this.pause(); try { this.audio.currentTime = 0; } catch (_) {} this.drawPlayhead(); this.drawPreview(); },
   seek(sec) {
-    this.audio.currentTime = Math.max(0, Math.min(sec, this.duration));
+    try { this.audio.currentTime = Math.max(0, Math.min(sec, this.duration || sec)); } catch (_) { return; }
     this.drawPlayhead();
     this.drawPreview();
     if (this.karaoke && !this.audio.paused) this._startKaraokeSource();

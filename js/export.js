@@ -1,5 +1,6 @@
 // Muzilyrical — video export (canvas recording) + YouTube Studio metadata
 import { drawVideoFrame, VIDEO_DEFAULTS } from './frame.js';
+import { normalizeAudioBlob } from './config.js';
 
 const RES = {
   '16:9': { w: 1280, h: 720 },
@@ -42,7 +43,7 @@ export const Exporter = {
       this.ctx = this.canvas.getContext('2d');
 
       const audio = new Audio();
-      audio.src = URL.createObjectURL(song.mp3Blob);
+      audio.src = URL.createObjectURL(normalizeAudioBlob(song.mp3Blob, song.mp3Name));
       this.audio = audio;
 
       let recordSec = (length === 'full' ? song.duration || audio.duration : Number(length));
