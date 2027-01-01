@@ -1,17 +1,34 @@
-// Muzilyrical — MP3 download (Suno CDN) + manual import
+// Muzilyrical — MP3 download (Suno CDN) + manual import + progress
 import { cdnMp3Url } from './links.js';
-import { updateSong, db, loadSongs } from './config.js';
+import { updateSong, db } from './config.js';
 
 let toast = (msg) => { }; // wired by app.js
 
 export function setToast(fn) { toast = fn; }
 
 /* ---------- Suno CDN MP3 ---------- */
-export async function fetchMp3(uuid) {
+export async function fetchMp3(uuid, onProgress) {
   const url = cdnMp3Url(uuid);
   const res = await fetch(url, { mode: 'cors' });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const blob = await res.blob();
+
+  // Read as stream to report progress
+  const reader = res.body.getReader();
+  const contentLength = Number(res.headers.get('content-length') || 0);
+  const chunks = [];
+  let received = 0;
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+    received += value.length;
+    if (onProgress && contentLength > 0) {
+      onProgress(Math.round((received / contentLength) * 100));
+    }
+  }
+
+  const blob = new Blob(chunks, { type: res.headers.get('content-type') || 'audio/mpeg' });
   return { blob, url, contentType: res.headers.get('content-type') || '' };
 }
 
@@ -32,14 +49,12 @@ export async function fetchLyrics(uuid) {
       if (!res.ok) { lastErr.push(`HTTP ${res.status} ${ep}`); continue; }
       const text = await res.text();
 
-      // Try JSON body
       try {
         const json = JSON.parse(text);
         const lyrics = json.lyrics || json.song?.lyrics || json.data?.lyrics || json.clips?.[0]?.lyrics;
         if (lyrics) return { lyrics, source: ep };
       } catch (_) { /* not JSON */ }
 
-      // Try HTML: look for lyrics in common Suno payloads
       const m = text.match(/lyrics["\s:]+([^,"}]+)/i);
       if (m && m[1] && m[1].length > 5) {
         return { lyrics: decodeURIComponent(m[1]), source: ep };
@@ -51,15 +66,18 @@ export async function fetchLyrics(uuid) {
   throw new Error(lastErr.join('; ') || 'lyrics not found');
 }
 
-export async function downloadSong(song) {
-  await updateSong(song.id, { status: 'downloading' });
+export async function downloadSong(song, onProgress) {
+  await updateSong(song.id, { status: 'downloading', progress: 0 });
   toast(`Downloading ${song.title || song.uuid} …`);
-  let lyrics = null;
   try {
-    const { blob, url } = await fetchMp3(song.uuid);
+    const { blob, url } = await fetchMp3(song.uuid, (p) => {
+      onProgress?.(p);
+      updateSong(song.id, { progress: p }).catch(() => {});
+    });
     const file = new File([blob], `${song.title || song.uuid}.mp3`, { type: blob.type || 'audio/mpeg' });
     const patch = {
       status: 'downloaded',
+      progress: 100,
       mp3Blob: blob,
       mp3Name: file.name,
       sourceUrl: url,
@@ -71,28 +89,28 @@ export async function downloadSong(song) {
       if (lr.lyrics) {
         patch.lyricsRaw = lr.lyrics;
         patch.lyricsSource = lr.source;
-        lyrics = lr.lyrics;
         toast(`Lyrics fetched for "${song.title || song.uuid}"`);
       }
     } catch (e) {
       // lyrics fetch failed — user can paste manually
     }
     await updateSong(song.id, patch);
-    toast(`Saved "${song.title || song.uuid}" to library${lyrics ? ' + lyrics' : ''}`);
-    return { ok: true, song: await db.get('songs', song.id), lyrics };
+    toast(`Saved "${song.title || song.uuid}" to library${patch.lyricsRaw ? ' + lyrics' : ''}`);
+    return { ok: true, song: await db.get('songs', song.id) };
   } catch (err) {
-    await updateSong(song.id, { status: 'blocked', error: err.message });
+    await updateSong(song.id, { status: 'blocked', error: err.message, progress: 0 });
     toast(`Direct download blocked (CORS). Import the MP3 manually for "${song.title || song.uuid}".`);
     return { ok: false, error: err.message };
   }
 }
 
-/* Manual MP3 import: user picks a file (e.g. from the SUNO-Capture extension). */
+/* Manual MP3 import: user picks a file (e.g. from SUNO-Capture extension or any MP3). */
 export async function importMp3File(songId, file) {
   const ab = await file.arrayBuffer();
   const blob = new Blob([ab], { type: file.type || 'audio/mpeg' });
   await updateSong(songId, {
     status: 'downloaded',
+    progress: 100,
     mp3Blob: blob,
     mp3Name: file.name,
     importedAt: Date.now()
@@ -113,6 +131,3 @@ export function saveMp3ToDownloads(song) {
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
 }
-
-export { loadSongs };
-

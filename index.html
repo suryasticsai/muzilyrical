@@ -48,32 +48,43 @@
 <main>
   <!-- ============ TAB 1: INBOX ============ -->
   <section class="tabpanel active" id="tab-inbox">
-    <h2>Inbox <em>paste Suno links · configure label · download MP3s · convert lyrics</em></h2>
+    <h2>Inbox <em>paste Suno links · upload MP3s · auto-organized library · convert lyrics</em></h2>
 
+    <!-- Config (auto-created on first visit — you can edit anytime) -->
     <div class="section">
-      <div class="section-title">Music Label &amp; Author (config.yml)</div>
-      <p class="small hint">Edits are saved to your browser. This is what names your download folders and video metadata.</p>
-      <textarea id="configYml" rows="6" placeholder="# config.yml …"></textarea>
+      <div class="section-title">Music Label &amp; Author <span class="badge">auto-saved</span></div>
+      <p class="small hint">Sets your download folders and YouTube metadata. Created automatically on first visit — edit and save anytime.</p>
+      <textarea id="configYml" rows="5" placeholder="# config.yml …"></textarea>
       <div class="row gap-8" style="margin-top:10px">
         <button class="btn" id="btnLoadExample">Load example</button>
         <button class="btn primary" id="btnSaveConfig">Save config.yml</button>
       </div>
     </div>
 
+    <!-- Add songs: links OR file upload -->
     <div class="section">
-      <div class="section-title">Paste Suno links</div>
-      <p class="small hint">Paste one or many links like <code>https://suno.com/song/8-4-4-4-12</code>, one per line. Bare song UUIDs work too.</p>
-      <textarea id="pasteLinks" rows="4" placeholder="https://suno.com/song/…&#10;https://suno.com/song/…"></textarea>
-      <div style="margin-top:8px">
-        <button class="btn primary" id="btnParseLinks">Paste &amp; parse links</button>
+      <div class="section-title">Add Songs</div>
+      <p class="small hint">Paste Suno links (<code>suno.com/song/…</code>) or bare UUIDs, one per line. Or upload MP3 files directly.</p>
+
+      <div class="row gap-8" style="margin-bottom:8px">
+        <div style="flex:1">
+          <label style="display:block;margin-bottom:4px;font-size:0.82rem">Paste links</label>
+          <textarea id="pasteLinks" rows="3" placeholder="https://suno.com/song/…&#10;https://suno.com/song/…"></textarea>
+        </div>
+        <div style="display:flex;flex-direction:column;justify-content:flex-end">
+          <button class="btn primary full" id="btnParseLinks" style="margin-bottom:6px">Paste &amp; add</button>
+          <button class="btn full" id="btnUploadMp3">Upload MP3…</button>
+          <input type="file" id="mp3FileInput" accept="audio/*" multiple style="display:none">
+        </div>
       </div>
-      <p class="small hint">⚠️ Direct MP3 download from Suno's CDN is blocked by browser CORS in a normal web page. If a song shows "blocked", click <b>Import MP3</b> and select the file you saved with the <a href="https://github.com/lipeng0820/SUNO-Capture" target="_blank" rel="noopener">SUNO-Capture</a> extension — then the rest of the studio works normally.</p>
+      <p class="small hint">⚡ Direct MP3 fetch from Suno's CDN is attempted in-browser. If blocked (CORS), use <b>Upload MP3</b> with a file from the SUNO-Capture extension or any MP3 — the studio works the same.</p>
     </div>
 
+    <!-- Library with per-song progress -->
     <div class="section">
       <div class="section-title">Library</div>
       <div id="songList" class="song-list">
-        <div class="empty">No songs yet. Paste links above or import MP3s into individual entries.</div>
+        <div class="empty">No songs yet. Paste links or upload MP3s above.</div>
       </div>
     </div>
   </section>
@@ -307,10 +318,11 @@ function renderSongs() {
 function songCardHtml(s) {
   const statusCls = { pending:'info', downloading:'info', downloaded:'ok', blocked:'err', imported:'ok' }[s.status] || 'info';
   const statusTxt = { pending:'Pending', downloading:'Downloading…', downloaded:'Downloaded', blocked:'Blocked (CORS)', imported:'Imported' }[s.status] || s.status;
+  const prog = s.progress ? `<div class="song-prog"><div class="song-prog-bar" style="width:${s.progress}%"></div></div>` : '';
   const hasMp3 = s.status === 'downloaded' ? '' : `
     <div class="row gap-8" style="margin-top:8px">
       <button class="btn small btn-download" data-id="${s.id}">Download MP3</button>
-      <button class="btn small btn-import" data-id="${s.id}">Import MP3 file…</button>
+      <button class="btn small btn-import" data-id="${s.id}">Upload/Import MP3…</button>
     </div>`;
   return `
     <div class="song-card" data-id="${s.id}">
@@ -318,6 +330,7 @@ function songCardHtml(s) {
       <div class="song-meta">
         <div style="font-weight:700">${escapeHtml(s.title || 'Untitled')}</div>
         <div class="muted">${escapeHtml(s.author || config.author)} — ${escapeHtml(config.label)} · ${songFolder(s, config)}</div>
+        ${prog}
       </div>
       <div class="song-actions">
         <span class="status ${statusCls}">${statusTxt}</span>
@@ -385,7 +398,13 @@ function bindSongCards() {
 }
 
 async function handleDownload(song) {
-  const res = await downloadSong(song);
+  let pbar = null;
+  const res = await downloadSong(song, (p) => {
+    if (!pbar) {
+      pbar = $(`.song-card[data-id="${song.id}"] .song-prog-bar`);
+    }
+    if (pbar) pbar.style.width = `${p}%`;
+  });
   if (res.ok) { songs = await loadSongs(); renderSongs(); }
 }
 async function handleImport(song) {
@@ -401,6 +420,24 @@ async function handleImport(song) {
   };
   input.click();
 }
+
+/* Bulk upload MP3 files → creates song entries directly */
+$('#btnUploadMp3').addEventListener('click', () => {
+  $('#mp3FileInput').click();
+});
+$('#mp3FileInput').addEventListener('change', async (e) => {
+  const files = Array.from(e.target.files || []);
+  if (!files.length) return;
+  for (const file of files) {
+    const title = file.name.replace(/\.[^/.]+$/, '');
+    const existing = songs.find(s => s.title === title);
+    if (existing) continue;
+    await addSong({ uuid: 'upload_' + Date.now() + '_' + Math.random().toString(36).slice(2,5), title, author: config.author, status: 'pending', source: 'upload' });
+  }
+  songs = await loadSongs();
+  renderSongs();
+  toast(`Added ${files.length} upload(s) — use Upload/Import MP3 on each to select the file`);
+});
 
 /* ---------- config ---------- */
 async function loadConfigUi() {

@@ -102,7 +102,6 @@ export async function loadConfig() {
   }
   return { ...DEFAULT_CONFIG, ...raw };
 }
-
 export async function saveConfig(patch) {
   const cur = await loadConfig();
   const next = { ...cur, ...patch, k: 'settings' };
