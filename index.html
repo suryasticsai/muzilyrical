@@ -562,6 +562,7 @@
 
 <!-- Sticky mini-player: play/pause + streaming lyric text + seek + timer (no video thumb) -->
 <div id="miniPlayer">
+  <span id="miniGrip" title="Drag to move player">⠿</span>
   <button class="btn small mini-btn" id="miniPlay" aria-label="Play or pause">▶</button>
   <div class="mini-text-wrap"><span id="miniText">—</span></div>
   <input type="range" id="miniSeek" min="0" max="1000" value="0" aria-label="Seek (mini)">
@@ -1501,9 +1502,13 @@ function renderSyncTimeline(lines) {
   const laneEnds = [];
   sortedLines.forEach((l, idx) => {
     if (!dur) return;
-    let lane = laneEnds.findIndex(end => end <= l.start + 0.001);
+    // Waterfall lanes like the reference editor: a clip's visual span includes
+    // its end handles, so chained/nearby clips stagger onto lanes 1→2→3→1…
+    const cd = Math.max(0.1, l.end - l.start);
+    const expS = l.start - 0.3 * cd, expE = l.end + 0.3 * cd;
+    let lane = laneEnds.findIndex(end => end <= expS);
     if (lane < 0) { lane = laneEnds.length; laneEnds.push(0); }
-    laneEnds[lane] = Math.max(laneEnds[lane], l.end);
+    laneEnds[lane] = Math.max(laneEnds[lane], expE);
     const clip = document.createElement('div');
     clip.className = 'sync-clip' + (l.kind === 'music' ? ' music' : '') + (window.__selectedLineId__ === l.id ? ' selected' : '');
     clip.dataset.id = l.id;
@@ -2511,6 +2516,37 @@ $('#miniSeek')?.addEventListener('input', (e) => {
   const dur = Studio.duration || 0; if (!dur) return;
   Studio.seek((Number(e.target.value) / 1000) * dur);
 });
+/* Draggable floating player: grab ⠿ and park it anywhere (position remembered) */
+{
+  const bar = $('#miniPlayer'), grip = $('#miniGrip');
+  try {
+    const saved = JSON.parse(localStorage.getItem('muzilyrical-mini-pos') || 'null');
+    if (bar && saved && isFinite(saved.x) && isFinite(saved.y)) {
+      bar.style.left = saved.x + 'px'; bar.style.top = saved.y + 'px';
+      bar.style.bottom = 'auto'; bar.style.right = 'auto'; bar.style.maxWidth = '560px';
+    }
+  } catch (_) {}
+  grip?.addEventListener('pointerdown', (e) => {
+    if (!bar) return;
+    e.preventDefault();
+    const r = bar.getBoundingClientRect();
+    const dx = e.clientX - r.left, dy = e.clientY - r.top;
+    bar.style.maxWidth = '560px';
+    const move = (ev) => {
+      const x = Math.max(4, Math.min(window.innerWidth - r.width - 4, ev.clientX - dx));
+      const y = Math.max(4, Math.min(window.innerHeight - r.height - 4, ev.clientY - dy));
+      bar.style.left = x + 'px'; bar.style.top = y + 'px';
+      bar.style.bottom = 'auto'; bar.style.right = 'auto';
+    };
+    const up = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      try { localStorage.setItem('muzilyrical-mini-pos', JSON.stringify({ x: parseInt(bar.style.left || '0', 10), y: parseInt(bar.style.top || '0', 10) })); } catch (_) {}
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  });
+}
 {
   const pw = $('#previewWrap');
   if (pw && 'IntersectionObserver' in window) {
