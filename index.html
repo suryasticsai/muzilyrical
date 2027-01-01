@@ -115,6 +115,12 @@
   <section class="tabpanel" id="tab-studio">
     <h2>Studio <em>adjust lyrics to MP3 · pick video size · design album art</em></h2>
 
+    <div class="ctrl-row" style="margin-bottom:12px">
+      <button class="btn" id="qaLoad">1 · Load song</button>
+      <button class="btn" id="qaLyrics">2 · Paste lyrics &amp; auto-sync</button>
+      <button class="btn primary" id="qaExport">3 · Export video</button>
+    </div>
+
     <div class="section">
       <div class="section-title">1 · Load a song</div>
       <p class="small hint">Pick from your library, upload MP3/WAV/M4A/OGG, or drag &amp; drop a file onto the preview →</p>
@@ -151,6 +157,11 @@
           <div id="playhead"></div>
           <div class="stage-aspect" id="stageAspect">9:16</div>
         </div>
+        <div class="seek-row">
+          <span class="seek-time" id="seekCur">0:00</span>
+          <input type="range" id="seekSlider" min="0" max="1000" value="0" aria-label="Seek">
+          <span class="seek-time" id="seekDur">0:00</span>
+        </div>
         <div class="playback">
           <button class="btn" id="btnPlay">▶ Play</button>
           <button class="btn" id="btnPause">⏸ Pause</button>
@@ -159,6 +170,7 @@
         </div>
         <div class="wave-wrap">
           <canvas id="waveCanvas"></canvas>
+          <div id="wavePlayhead"></div>
         </div>
         <div id="syncTimeline" class="sync-timeline"><div id="syncPlayhead"></div><div id="syncPlayheadTime"></div><div id="syncDragTip" style="display:none"></div></div>
         <p class="small hint" style="margin:0">Kinemaster-style timeline: clips show start–end time. Drag a clip left/right to re-time it (snaps to playhead &amp; neighbours), drag its edges to trim, tap a clip to select + play. Selected lyric gets a teal box on the preview — drag it there to move the words.</p>
@@ -262,6 +274,7 @@
             <button class="btn small" id="btnRaginaStudio"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M11 3l1.7 4.5L17 9l-4.3 1.5L11 15l-1.7-4.5L5 9l4.3-1.5z"/><path d="M18.5 14l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg>RAGina polish</button>
             <button class="btn small primary" id="btnStudioAutoSync"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg>Auto-sync (voice-detected)</button>
             <button class="btn small" id="btnMakeLrc"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l10-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg>RAGina → timed .LRC</button>
+            <button class="btn small" id="btnRaginaTiming"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg>RAGina fix timing</button>
             <button class="btn small danger" id="btnClearLyrics">Clear lyrics</button>
           </div>
           <div class="ctrl-row" style="margin:0 0 8px">
@@ -285,6 +298,10 @@
             <div><label style="display:flex;gap:8px;align-items:center;padding-bottom:8px"><input type="checkbox" id="karaokeToggle" style="width:auto"> Karaoke preview <span class="small">(soften center vocals while practicing)</span></label></div>
           </div>
           <div class="row gap-8" style="margin-top:8px;align-items:end">
+            <div><label style="display:flex;gap:8px;align-items:center;padding-bottom:8px"><input type="checkbox" id="rippleToggle" checked style="width:auto"> Ripple edit — moving one line shifts following lines</label></div>
+            <div><label>First sung line starts at (sec)</label><div style="display:flex;gap:6px"><input id="firstLineStart" type="number" min="0" step="0.01" placeholder="e.g. 27.44"><button class="btn small" id="btnSetFirstLine">Set &amp; ripple</button></div></div>
+          </div>
+          <div class="row gap-8" style="margin-top:8px;align-items:end">
             <div><label>Lyric entrance</label>
               <select id="lyricAnim">
                 <option value="pop" selected>Pop</option><option value="fade">Fade</option>
@@ -294,6 +311,16 @@
           </div>
           <p class="small" id="voiceInfo" style="color:var(--accent-hover)"></p>
           <pre id="lrcPreview" class="lrc-preview" style="display:none"></pre>
+          <details style="margin-top:8px">
+            <summary class="small" style="cursor:pointer;color:var(--accent-hover)">Timed .LRC editor (simple text — edit times like [00:27.44])</summary>
+            <textarea id="lrcEditorInput" rows="6" placeholder="[00:27.44] first lyric line&#10;[00:31.20] second line"></textarea>
+            <label style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" id="lrcRipple" checked style="width:auto"> Auto-adjust following lines when first timestamp changes</label>
+            <div class="ctrl-row">
+              <button class="btn small" id="btnLrcFromTimeline">Load current times → editor</button>
+              <button class="btn small primary" id="btnApplyLrc">Apply .LRC to timeline</button>
+            </div>
+            <p class="small hint">Plain text, one line per lyric: <code>[mm:ss.xx] words</code>. Music cues are <code>[mm:ss.xx] ♪ ♪ ♪</code>.</p>
+          </details>
           <div id="lyricLines"></div>
           <p class="small hint">Shortwave-style: play the song and tap <b>🎤 Line started!</b> as each line begins — or one-tap Auto-sync. ▶ on a line previews from there. Export is step 4 in the Export tab.</p>
         </div>
@@ -910,6 +937,8 @@ async function loadSongIntoStudio(song) {
   }
   const dur = (Studio.duration && isFinite(Studio.duration)) ? Studio.duration : (song.duration || 0);
   if (dur && !song.duration) { song.duration = dur; updateSong(song.id, { duration: dur }).catch(() => {}); }
+  $('#seekDur').textContent = fmtT(dur); $('#seekCur').textContent = fmtT(0);
+  if (seekSliderEl) seekSliderEl.value = 0;
   // Shortwave step 2/3: restore this song's saved look + text
   applyVideoSettings(song.videoSettings || {});
   if (!$('#vidTitle').value) $('#vidTitle').value = song.title || '';
@@ -1115,9 +1144,18 @@ function bindClipDrag(clip, line, dur) {
     clip.classList.remove('dragging');
     window.__syncDragging = false;
     const t = tip(); if (t) t.style.display = 'none';
-    const wasDrag = drag.moved, ns = line.start, ne = line.end;
+    const wasDrag = drag.moved, ns = line.start, ne = line.end, dStart = drag.start;
     drag = null;
-    if (wasDrag) Studio.updateLine(line.id, { start: ns, end: ne });
+    if (wasDrag) {
+      if ($('#rippleToggle')?.checked) {
+        const delta = ns - dStart;
+        const idx = Studio.lines.indexOf(line);
+        if (idx >= 0 && Math.abs(delta) > 0.001) {
+          Studio.lines.forEach((o, j) => { if (j > idx) { o.start = Math.max(0, o.start + delta); o.end = Math.max(o.start + 0.3, o.end + delta); } });
+        }
+      }
+      Studio.updateLine(line.id, { start: ns, end: ne });
+    }
     else { Studio.seek(ns); Studio.play(); }
   };
   clip.addEventListener('pointerup', finish);
@@ -1138,8 +1176,21 @@ function renderLyricEditorByLines(lines, activeIdx) {
     inp.addEventListener('change', (e) => {
       const id = inp.dataset.id; const field = inp.dataset.field;
       const val = Number(inp.value);
-      const line = (window.__studioLines__ || []).find(x => x.id === id);
-      if (line) { line[field] = val; Studio.saveLines(); Studio.drawPreview(); }
+      const line = Studio.lines.find(x => x.id === id);
+      if (!line) return;
+      if (field === 'start' && $('#rippleToggle')?.checked) {
+        // Ripple: this line and every following line shift by the same delta
+        const idx = Studio.lines.indexOf(line);
+        const delta = val - line.start;
+        if (delta) {
+          Studio.lines.forEach((o, j) => {
+            if (j >= idx) { o.start = Math.max(0, o.start + delta); o.end = Math.max(o.start + 0.3, o.end + delta); }
+          });
+          Studio.setLines(Studio.lines);
+        } else { Studio.drawPreview(); }
+        return;
+      }
+      line[field] = val; Studio.saveLines(); Studio.drawPreview();
     });
   });
   container.querySelectorAll('.lyric-play').forEach(btn => {
@@ -1358,6 +1409,145 @@ $('#btnCaptureTime').addEventListener('click', () => {
   toast(`Line time set to ${Studio.mmss(t)}`);
 });
 
+/* ---------- Quick actions (simple 1-2-3) ---------- */
+$('#qaLoad')?.addEventListener('click', () => { $('#studioSong')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); $('#studioSong')?.focus(); });
+$('#qaLyrics')?.addEventListener('click', () => { $('#studioLyricsInput')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); $('#studioLyricsInput')?.focus(); });
+$('#qaExport')?.addEventListener('click', () => switchTab('export'));
+
+/* ---------- Seek slider (front/back scrub on the preview) ---------- */
+let seekScrubbing = false;
+const seekSliderEl = $('#seekSlider');
+seekSliderEl?.addEventListener('pointerdown', () => { seekScrubbing = true; });
+window.addEventListener('pointerup', () => { seekScrubbing = false; });
+seekSliderEl?.addEventListener('input', () => {
+  const dur = Studio.duration || 0;
+  if (!dur) return;
+  const t = (Number(seekSliderEl.value) / 1000) * dur;
+  Studio.seek(t);
+  $('#seekCur').textContent = fmtT(t);
+});
+
+/* Click/drag on the sync timeline background = scrub (clips keep their own drag) */
+{
+  const tl = $('#syncTimeline');
+  let scrub = false;
+  const seekFromEvent = (e) => {
+    const r = tl.getBoundingClientRect(); const dur = tlDur();
+    if (!r.width || !dur) return;
+    const frac = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+    Studio.seek(frac * dur);
+  };
+  tl?.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('.sync-clip')) return;
+    scrub = true;
+    try { tl.setPointerCapture(e.pointerId); } catch (_) {}
+    seekFromEvent(e);
+  });
+  tl?.addEventListener('pointermove', (e) => { if (scrub) seekFromEvent(e); });
+  tl?.addEventListener('pointerup', () => { scrub = false; });
+  tl?.addEventListener('pointercancel', () => { scrub = false; });
+}
+
+/* Set first sung line to an exact second and ripple every following line */
+$('#btnSetFirstLine')?.addEventListener('click', async () => {
+  const v = Number($('#firstLineStart').value);
+  if (!isFinite(v) || v < 0) { notify('⚠️ Type a start second first, e.g. 27.44', 'warn', true); return; }
+  const lines = Studio.lines;
+  const firstIdx = lines.findIndex(l => l.kind !== 'music');
+  if (firstIdx < 0) { notify('⚠️ No sung lyric lines yet — paste lyrics and Auto-sync first.', 'warn', true); return; }
+  const delta = v - lines[firstIdx].start;
+  if (Math.abs(delta) < 0.005) { notify(`First line already starts at ${fmtT(v)}.`, 'info', true); return; }
+  lines.forEach((l, j) => {
+    if (j === 0 && l.kind === 'music') { l.end = Math.max(l.end + delta, v); }
+    else { l.start = Math.max(0, l.start + delta); l.end = Math.max(l.start + 0.3, l.end + delta); }
+  });
+  Studio.setLines(lines);
+  const song = songs.find(s => s.id === currentSongId);
+  if (song) await updateSong(song.id, { lines }).catch(() => {});
+  notify(`First sung line set to <b>${fmtT(v)}</b> — all ${lines.length} lines rippled by ${delta > 0 ? '+' : ''}${delta.toFixed(2)}s.`, 'success', true);
+});
+
+/* RAGina timing assist: shift lyrics so the first sung line lands on the detected voice onset */
+$('#btnRaginaTiming')?.addEventListener('click', async () => {
+  const song = songs.find(s => s.id === currentSongId);
+  if (!song) { notify('⚠️ Load a song into Studio first.', 'warn', true); return; }
+  const firstLyric = Studio.lines.find(l => l.kind !== 'music');
+  if (!firstLyric) { notify('⚠️ No sung lines yet — paste lyrics and Auto-sync first.', 'warn', true); return; }
+  let target = null, how = '';
+  const overrideRaw = $('#firstLineStart')?.value;
+  if (overrideRaw !== '' && overrideRaw != null && isFinite(Number(overrideRaw))) { target = Number(overrideRaw); how = 'your typed start'; }
+  else if (Studio.decodedBuffer) {
+    try {
+      const analysis = analyzeVoice(Studio.decodedBuffer);
+      target = analysis.firstVoice; how = `detected voice at ${fmtT(target)} (${analysis.segments.length} phrases)`;
+    } catch (_) {}
+  }
+  if (target == null) { notify('⚠️ Could not detect voice onset (decode unavailable) — type the start second (e.g. 27.44) then tap again.', 'warn', true); return; }
+  const delta = target - firstLyric.start;
+  if (Math.abs(delta) < 0.3) {
+    notify(`Timing already aligned — first line at ${fmtT(firstLyric.start)} matches ${how}.`, 'success', true);
+    return;
+  }
+  Studio.lines.forEach((l, j) => {
+    if (j === 0 && l.kind === 'music') { l.end = Math.max(l.end + delta, target); }
+    else { l.start = Math.max(0, l.start + delta); l.end = Math.max(l.start + 0.3, l.end + delta); }
+  });
+  Studio.setLines(Studio.lines);
+  await updateSong(song.id, { lines: Studio.lines }).catch(() => {});
+  const vi = $('#voiceInfo');
+  if (vi) vi.textContent = `RAGina timing: shifted by ${delta > 0 ? '+' : ''}${delta.toFixed(2)}s to ${how}`;
+  notify(`RAGina timing fix: shifted all lyrics by ${delta > 0 ? '+' : ''}${delta.toFixed(2)}s so the first sung line lands on ${how}.`, 'success', true);
+});
+
+/* Plain-text timed .LRC editor (simple, like editing a text file) */
+function parseLrcText(text, dur) {
+  const out = [];
+  for (const line of String(text || '').split(/\r?\n/)) {
+    const m = line.match(/^\[(\d+):(\d{1,2})(?:\.(\d{1,3}))?\]\s*(.*)$/);
+    if (!m) continue;
+    const sec = Number(m[1]) * 60 + Number(m[2]) + (m[3] ? Number(m[3].padEnd(3, '0')) / 1000 : 0);
+    const txt = m[4].trim();
+    if (!txt) continue;
+    const isMusic = /^[♪♫♩\s]+$/.test(txt);
+    out.push({ text: isMusic ? '♪ ♪ ♪' : txt, kind: isMusic ? 'music' : 'lyric', start: sec, end: sec + 4 });
+  }
+  out.sort((a, b) => a.start - b.start);
+  out.forEach((l, i) => {
+    if (i < out.length - 1) l.end = Math.max(l.start + 0.3, out[i + 1].start);
+    else if (dur) l.end = Math.min(dur, l.start + 4);
+  });
+  return out;
+}
+$('#btnLrcFromTimeline')?.addEventListener('click', () => {
+  if (!Studio.lines.length) { notify('⚠️ No timed lines yet — Auto-sync first, then load them here.', 'warn', true); return; }
+  $('#lrcEditorInput').value = toLrc(Studio.lines);
+  notify('Current timings loaded into the .LRC editor — edit any [mm:ss.xx] and Apply.', 'success', true);
+});
+$('#btnApplyLrc')?.addEventListener('click', async () => {
+  const song = songs.find(s => s.id === currentSongId);
+  const dur = tlDur();
+  let parsed = parseLrcText($('#lrcEditorInput').value, dur);
+  if (!parsed.length) { notify('⚠️ No [mm:ss.xx] lines found. Format: [00:27.44] words', 'warn', true); return; }
+  // Ripple: if the first sung timestamp changed, shift every following line by the same delta
+  const curFirst = Studio.lines.find(l => l.kind !== 'music');
+  const newFirstIdx = parsed.findIndex(l => l.kind !== 'music');
+  const newFirst = newFirstIdx >= 0 ? parsed[newFirstIdx] : null;
+  if ($('#lrcRipple')?.checked && curFirst && newFirst && Math.abs(newFirst.start - curFirst.start) > 0.005) {
+    const delta = newFirst.start - curFirst.start;
+    parsed.forEach((l, i) => {
+      if (i === newFirstIdx) return; // the edited line itself
+      if (i < newFirstIdx && l.kind === 'music') { l.end = newFirst.start; } // intro cues stretch/shrink to meet vocals
+      else { l.start = Math.max(0, l.start + delta); l.end = Math.max(l.start + 0.3, l.end + delta); }
+    });
+    parsed.sort((a, b) => a.start - b.start);
+    notify(`Applied with ripple: changed first line to ${fmtT(newFirst.start)} — following lines shifted ${delta > 0 ? '+' : ''}${delta.toFixed(2)}s.`, 'success', true);
+  }
+  Studio.setLines(parsed);
+  if (song) await updateSong(song.id, { lines: parsed }).catch(() => {});
+  Studio.drawPreview();
+  if (!$('#lrcRipple')?.checked || !curFirst) notify(`Applied ${parsed.length} timed lines from .LRC editor.`, 'success', true);
+});
+
 /* playback */
 $('#btnPlay').addEventListener('click', () => { if (Studio.isPlaying) Studio.pause(); else Studio.play(); });
 $('#btnPause').addEventListener('click', () => Studio.pause());
@@ -1369,7 +1559,14 @@ Studio.onTimeUpdate = (ct) => {
   const ph = $('#syncPlayhead');
   if (ph && Studio.duration) ph.style.left = `${(ct / Studio.duration) * 100}%`;
   const pht = $('#syncPlayheadTime');
-  if (pht && Studio.duration) { pht.style.left = `${Math.min(96, Math.max(4, (ct / Studio.duration) * 100))}%`; pht.textContent = Studio.mmss(ct); }
+  if (pht && Studio.duration) { pht.style.left = `${Math.min(96, Math.max(4, (ct / Studio.duration) * 100))}%`; pht.textContent = fmtT(ct); }
+  const wp = $('#wavePlayhead');
+  if (wp && Studio.duration) wp.style.left = `${(ct / Studio.duration) * 100}%`;
+  if (!seekScrubbing && Studio.duration) {
+    seekSliderEl.value = Math.round((ct / Studio.duration) * 1000);
+    $('#seekCur').textContent = fmtT(ct);
+    $('#seekDur').textContent = fmtT(Studio.duration);
+  }
   // Rebuild the line list only when the active line changes (or 2x/sec) — and never
   // while the user is typing in a lyric input (that used to wipe their edits).
   const ae = document.activeElement;

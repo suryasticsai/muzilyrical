@@ -64,8 +64,21 @@ export function analyzeVoice(buffer) {
     like[f] = Math.min(1, (env[f] / full) * 1.6) * Math.min(1, env[f] * 14);
   }
 
-  // Adaptive threshold from percentiles of the band envelope
-  const sorted = Float32Array.from(env).sort();
+  // Syllable modulation: singing has rapid amplitude variation (syllables,
+  // vibrato); sustained flute/keys intros are steady even in the voice band.
+  // Weight the envelope by local derivative activity so steady tones score low.
+  const deriv = new Float32Array(frames);
+  for (let f = 1; f < frames; f++) deriv[f] = Math.min(2, Math.abs(env[f] - env[f - 1]) / (env[f] + 1e-6));
+  const score = new Float32Array(frames);
+  for (let f = 0; f < frames; f++) {
+    let a = 0, cnt = 0;
+    for (let k = Math.max(0, f - 2); k <= Math.min(frames - 1, f + 2); k++) { a += deriv[k]; cnt++; }
+    const act = cnt ? a / cnt : 0;
+    score[f] = env[f] * (0.3 + 0.7 * Math.min(1, act * 2.2));
+  }
+
+  // Adaptive threshold from percentiles of the modulation-weighted score
+  const sorted = Float32Array.from(score).sort();
   const pct = (q) => sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))] || 0;
   const p50 = pct(0.5), p90 = pct(0.9), max = pct(1);
   let thr = p50 + (p90 - p50) * 0.45;
@@ -76,8 +89,8 @@ export function analyzeVoice(buffer) {
   const segs = [];
   let start = -1;
   for (let f = 0; f < frames; f++) {
-    if (env[f] >= thr && start === -1) start = f;
-    if ((env[f] < thr || f === frames - 1) && start !== -1) {
+    if (score[f] >= thr && start === -1) start = f;
+    if ((score[f] < thr || f === frames - 1) && start !== -1) {
       segs.push({ start: start * frameSec, end: (f + 1) * frameSec, peak: 0 });
       start = -1;
     }
@@ -93,7 +106,7 @@ export function analyzeVoice(buffer) {
     else merged.push({ ...s });
   }
   const firstVoice = merged.length ? merged[0].start : 0;
-  return { duration: buffer.duration, frameSec, env, like, threshold: thr, segments: merged, firstVoice };
+  return { duration: buffer.duration, frameSec, env, score, like, threshold: thr, segments: merged, firstVoice };
 }
 
 /* Even spacing weighted by line length, starting at `startSec` (skips the intro). */
