@@ -211,14 +211,16 @@
           <div id="wavePlayhead"></div>
         </div>
         <div class="timeline-tools-row">
-          <button class="btn small" id="tlStart" title="Go to start">⏮</button>
-          <button class="btn small" id="tlPrev" title="Previous line">◀</button>
-          <button class="btn small primary" id="tlPlay">▶ Play</button>
-          <button class="btn small" id="tlNext" title="Next line">▶</button>
-          <span class="seek-time" id="tlReadout">0:00.00 / 0:00.00</span>
+          <button class="btn small tl-transport" id="tlStart" title="Go to start">|◀</button>
+          <button class="btn small tl-transport" id="tlPrev" title="Previous line">◀</button>
+          <button class="btn small primary tl-transport tl-play" id="tlPlay">▶ Play</button>
+          <button class="btn small tl-transport" id="tlNext" title="Next line">▶</button>
+        </div>
+        <div class="timeline-tools-row" style="margin-bottom:2px">
+          <span class="seek-time" id="tlReadout" style="min-width:0;text-align:left">0:00.00 / 0:00.00</span>
           <span class="small">Zoom</span>
-          <input type="range" id="timelineZoom" min="100" max="400" value="100" step="10" aria-label="Timeline zoom">
-          <span class="seek-time" id="zoomVal">100%</span>
+          <input type="range" id="timelineZoom" min="100" max="400" value="100" step="10" aria-label="Timeline zoom" style="flex:1">
+          <span class="seek-time" id="zoomVal" style="min-width:0">visible</span>
         </div>
         <div id="syncTimeline" class="sync-timeline" tabindex="0" aria-label="Caption timeline. Arrow keys nudge selected clip."><div id="syncInner"><div id="syncRuler"></div><div id="syncPlayhead"></div><div id="syncPlayheadTime"></div><div id="syncDragTip" style="display:none"></div></div></div>
         <p class="small hint" style="margin:0">Kinemaster-style timeline: clips show start–end time. Drag a clip left/right to re-time it (snaps to playhead &amp; neighbours), drag its edges to trim, tap a clip to select + play. Selected lyric gets a teal box on the preview — drag it there to move the words.</p>
@@ -540,12 +542,12 @@
       Paste Suno links, sync lyrics to the voice, and export lyrical videos for YouTube, Shorts and Instagram — 100% in your browser.
     </p>
     <div class="footer-links">
-      <a class="footer-link" href="https://github.com/suryasticsai" target="_blank" rel="noopener">GitHub</a>
-      <a class="footer-link" href="https://www.linkedin.com/in/suryasticsai" target="_blank" rel="noopener">LinkedIn</a>
-      <a class="footer-link" href="https://www.instagram.com/suryasticsai" target="_blank" rel="noopener">Instagram</a>
-      <a class="footer-link" href="mailto:suryasticsai@gmail.com">Gmail</a>
-      <a class="footer-link" href="https://huggingface.co/suryasticsai" target="_blank" rel="noopener">Huggingface</a>
-      <a class="footer-link" href="https://medium.com/@suryasticsai" target="_blank" rel="noopener">Medium</a>
+      <a class="footer-link" href="https://github.com/suryasticsai" target="_blank" rel="noopener" aria-label="GitHub" title="GitHub"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.55v-2.17c-3.2.7-3.87-1.37-3.87-1.37-.52-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.19 1.76 1.19 1.03 1.76 2.69 1.25 3.35.96.1-.75.4-1.25.73-1.54-2.55-.29-5.23-1.28-5.23-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.1 11.1 0 012.9-.39c.98 0 1.97.13 2.89.39 2.21-1.49 3.18-1.18 3.18-1.18.63 1.59.24 2.76.12 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.38-5.25 1.28.36.9 1.75.9 1.04 0 .75-.01 1.7-.01 1.93 0 .3.2.67.8.55A10.52 10.52 0 0023.5 12C23.5 5.65 18.35.5 12 .5z"/></svg></a>
+      <a class="footer-link" href="https://www.linkedin.com/in/suryasticsai" target="_blank" rel="noopener" aria-label="LinkedIn" title="LinkedIn"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4.98 3.5a2.5 2.5 0 11-.02 5 2.5 2.5 0 01.02-5zM3 9h4v12H3V9zm5 0h3.8v1.7h.05c.53-1 1.83-2.05 3.77-2.05 4.03 0 4.78 2.65 4.78 6.1V21h-4v-5.5c0-1.3-.02-3-1.83-3-1.83 0-2.11 1.43-2.11 2.9V21H8V9z"/></svg></a>
+      <a class="footer-link" href="https://www.instagram.com/suryasticsai" target="_blank" rel="noopener" aria-label="Instagram" title="Instagram"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.3" cy="6.7" r="1.2" fill="currentColor" stroke="none"/></svg></a>
+      <a class="footer-link" href="mailto:suryasticsai@gmail.com" aria-label="Gmail" title="Gmail"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg></a>
+      <a class="footer-link" href="https://huggingface.co/suryasticsai" target="_blank" rel="noopener" aria-label="Hugging Face" title="Hugging Face"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="8.8" cy="10" r="0.6" fill="currentColor"/><circle cx="15.2" cy="10" r="0.6" fill="currentColor"/><path d="M8.5 14.8c1 1.1 2.2 1.7 3.5 1.7s2.5-.6 3.5-1.7"/></svg></a>
+      <a class="footer-link" href="https://medium.com/@suryasticsai" target="_blank" rel="noopener" aria-label="Medium" title="Medium"><svg viewBox="0 0 24 24" aria-hidden="true"><text x="12" y="17.5" text-anchor="middle" font-size="13" font-weight="800" fill="currentColor" font-family="Georgia, serif">M</text></svg></a>
     </div>
     <hr class="footer-divider">
     <div class="footer-bottom">
@@ -558,17 +560,16 @@
 <div id="notify-container" style="position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:2000;display:flex;flex-direction:column;gap:8px;pointer-events:none"></div>
 <div class="toast" id="toast"></div>
 
-<!-- Sticky mini-player: appears when the Studio preview is scrolled out of view -->
+<!-- Sticky mini-player: play/pause + streaming lyric text + seek + timer (no video thumb) -->
 <div id="miniPlayer">
-  <canvas id="miniStage" width="240" height="135"></canvas>
   <button class="btn small mini-btn" id="miniPlay" aria-label="Play or pause">▶</button>
+  <div class="mini-text-wrap"><span id="miniText">—</span></div>
   <input type="range" id="miniSeek" min="0" max="1000" value="0" aria-label="Seek (mini)">
-  <span class="seek-time" id="miniTime">0:00</span>
+  <span class="seek-time" id="miniTime">0:00.00</span>
   <button class="btn small mini-btn" id="miniClose" aria-label="Hide mini player">✕</button>
 </div>
 
 <!-- RAGina AI chatbot widget -->
-<button id="ragina-fab" title="Ask RAGina AI"><span style="font-size:1.4rem">✨</span><span class="fab-label">RAGina</span></button>
 <div id="ragina-modal" style="display:none">
   <div class="ragina-backdrop" id="ragina-backdrop"></div>
   <div class="ragina-dialog">
@@ -1496,18 +1497,26 @@ function renderSyncTimeline(lines) {
       ruler.appendChild(tick);
     }
   }
-  (lines || []).forEach(l => {
+  const sortedLines = [...(lines || [])].sort((a, b) => a.start - b.start);
+  const laneEnds = [];
+  sortedLines.forEach((l, idx) => {
     if (!dur) return;
+    let lane = laneEnds.findIndex(end => end <= l.start + 0.001);
+    if (lane < 0) { lane = laneEnds.length; laneEnds.push(0); }
+    laneEnds[lane] = Math.max(laneEnds[lane], l.end);
     const clip = document.createElement('div');
     clip.className = 'sync-clip' + (l.kind === 'music' ? ' music' : '') + (window.__selectedLineId__ === l.id ? ' selected' : '');
     clip.dataset.id = l.id;
     clip.style.left = `${(l.start / dur) * 100}%`;
     clip.style.width = `${Math.max(1.2, ((l.end - l.start) / dur) * 100)}%`;
+    clip.style.top = (24 + lane * 38) + 'px';
     clip.tabIndex = 0;
-    clip.innerHTML = `<span class="sync-edge" data-edge="l"></span><span class="sync-mid"><span class="sync-label">${escapeHtml(l.kind === 'music' ? '♪ ♪ ♪' : l.text)}</span><span class="sync-time">${fmtT(l.start)}–${fmtT(l.end)} · ${(l.end - l.start).toFixed(1)}s</span></span><span class="sync-edge" data-edge="r"></span>`;
+    clip.title = `${fmtClock(l.start)}–${fmtClock(l.end)} · ${(l.end - l.start).toFixed(1)}s`;
+    clip.innerHTML = `<span class="sync-edge" data-edge="l"></span><span class="sync-mid"><span class="sync-label">${escapeHtml((idx + 1) + ' ' + (l.kind === 'music' ? '♪ ♪ ♪' : l.text))}</span></span><span class="sync-edge" data-edge="r"></span>`;
     inner.appendChild(clip);
     bindClipDrag(clip, l, dur);
   });
+  box.style.height = (30 + Math.max(1, laneEnds.length) * 38) + 'px';
   if (ph) inner.appendChild(ph);
   if (pht) inner.appendChild(pht);
   if (tip) inner.appendChild(tip);
@@ -1656,7 +1665,7 @@ function renderEditBlocks(lines, activeIdx) {
   if (!lines.length) { box.innerHTML = '<div class="hint">No lines yet. Paste lyrics in Text &amp; lyrics, then Auto-sync.</div>'; return; }
   const sorted = [...lines].sort((a, b) => a.start - b.start);
   if (!box.dataset.headed) {
-    box.innerHTML = '<div class="hint list-hint">To change the order, drag a line by its number or use ▲ ▼. The times stay in place; the lines move.</div><div class="list-head"><span>#</span><span>Text</span><span>Start</span><span>End</span></div>';
+    box.innerHTML = '<div class="hint list-hint">To change the order, drag a line by its number or use ▲ ▼. The times stay in place; the lines move.</div><div class="list-head"><span>#</span><span>Text</span><span>Start</span><span>End</span><span>Play</span></div>';
     box.dataset.headed = '1';
   }
   box.querySelectorAll('.edit-block-row').forEach(el => el.remove());
@@ -1665,7 +1674,7 @@ function renderEditBlocks(lines, activeIdx) {
     const row = document.createElement('div');
     row.className = 'edit-block-row' + (b.id === window.__selectedLineId__ ? ' selected' : '') + (displayIndex === activeIdx ? ' active' : '');
     row.dataset.id = b.id;
-    row.innerHTML = `<div class="move-cell"><button type="button" class="move-btn" data-move="-1" title="Move up" aria-label="Move line ${n} up"${displayIndex === 0 ? ' disabled' : ''}>▲</button><strong class="move-grip" title="Drag to move this line">${n}</strong><button type="button" class="move-btn" data-move="1" title="Move down" aria-label="Move line ${n} down"${displayIndex === sorted.length - 1 ? ' disabled' : ''}>▼</button></div><textarea aria-label="Text of line ${n}">${escapeHtml(b.text)}</textarea><input class="edit-start" type="text" inputmode="decimal" autocomplete="off" aria-label="Start time of line ${n}" value="${fmtClock(b.start)}"><input class="edit-end" type="text" inputmode="decimal" autocomplete="off" aria-label="End time of line ${n}" value="${fmtClock(b.end)}">`;
+    row.innerHTML = `<div class="move-cell"><button type="button" class="move-btn" data-move="-1" title="Move up" aria-label="Move line ${n} up"${displayIndex === 0 ? ' disabled' : ''}>▲</button><strong class="move-grip" title="Drag to move this line">${n}</strong><button type="button" class="move-btn" data-move="1" title="Move down" aria-label="Move line ${n} down"${displayIndex === sorted.length - 1 ? ' disabled' : ''}>▼</button></div><textarea aria-label="Text of line ${n}">${escapeHtml(b.text)}</textarea><input class="edit-start" type="text" inputmode="decimal" autocomplete="off" aria-label="Start time of line ${n}" value="${fmtClock(b.start)}"><input class="edit-end" type="text" inputmode="decimal" autocomplete="off" aria-label="End time of line ${n}" value="${fmtClock(b.end)}"><button type="button" class="btn small edit-play col-play" data-id="${b.id}" title="Play from here" aria-label="Play line ${n}">▶</button>`;
     const [textInput, startInput, endInput] = row.querySelectorAll('textarea, input');
     row.addEventListener('click', (ev) => {
       if (ev.target.closest('textarea, input, button, .move-grip')) return;
@@ -1676,6 +1685,13 @@ function renderEditBlocks(lines, activeIdx) {
     });
     const grip = row.querySelector('.move-grip');
     if (grip) grip.addEventListener('pointerdown', (e) => startEditReorder(e, displayIndex));
+    const playBtn = row.querySelector('.edit-play');
+    if (playBtn) playBtn.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      selectLine(b.id);
+      Studio.seek(b.start);
+      Studio.play();
+    });
     textInput.addEventListener('focus', () => selectLine(b.id));
     textInput.addEventListener('input', () => {
       b.text = textInput.value;
@@ -2003,7 +2019,9 @@ $('#timelineZoom')?.addEventListener('input', (e) => {
   const v = Number(e.target.value);
   const inner = $('#syncInner');
   if (inner) inner.style.width = v + '%';
-  const zv = $('#zoomVal'); if (zv) zv.textContent = v + '%';
+  const zv = $('#zoomVal');
+  const dur = tlDur();
+  if (zv) zv.textContent = dur ? `${fmtClock(dur / (v / 100))} visible` : v + '%';
 });
 $('#syncTimeline')?.addEventListener('keydown', (e) => {
   const line = Studio.lines.find(x => x.id === window.__selectedLineId__);
@@ -2294,6 +2312,19 @@ Studio.onTimeUpdate = (ct) => {
   if (act !== lastActIdx || now - lastEditorRender > 500) {
     lastActIdx = act; lastEditorRender = now;
     renderLyricEditorByLines(Studio.lines, act);
+    // Mini-player streaming text follows the singing line
+    const mtx = $('#miniText');
+    if (mtx) {
+      const al = act >= 0 ? Studio.lines[act] : null;
+      const t = al ? (al.kind === 'music' ? '♪ ♪ ♪' : al.text) : '—';
+      if (mtx.textContent !== t) {
+        mtx.textContent = t;
+        mtx.classList.remove('scrolling');
+        void mtx.offsetWidth; // restart animation
+        const wrap = mtx.parentElement;
+        if (wrap && mtx.scrollWidth > wrap.clientWidth + 8) mtx.classList.add('scrolling');
+      }
+    }
     if (act >= 0 && Studio.lines[act]) {
       document.querySelector(`.block[data-id="${Studio.lines[act].id}"]`)?.scrollIntoView({ block: 'nearest' });
       document.querySelector(`.edit-block-row[data-id="${Studio.lines[act].id}"]`)?.scrollIntoView({ block: 'nearest' });
@@ -2302,6 +2333,8 @@ Studio.onTimeUpdate = (ct) => {
   // Timeline readout + follow playhead when zoomed
   const ro = $('#tlReadout');
   if (ro && Studio.duration) ro.textContent = `${fmtClock(ct)} / ${fmtClock(Studio.duration)}`;
+  const zv = $('#zoomVal');
+  if (zv && Studio.duration) zv.textContent = `${fmtClock(Studio.duration / (Number($('#timelineZoom')?.value || 100) / 100))} visible`;
   const tlBox = $('#syncTimeline');
   if (tlBox && Studio.duration && tlBox.scrollWidth > tlBox.clientWidth + 4) {
     const px = (ct / Studio.duration) * tlBox.scrollWidth;
@@ -2541,7 +2574,6 @@ window.addEventListener('DOMContentLoaded', async () => {
       audioEl: studioAudio,
       canvas: $('#stage'),
       waveCanvas: $('#waveCanvas'),
-      miniCanvas: $('#miniStage'),
       playhead: $('#playhead'),
       timechip: $('#timeChip')
     });

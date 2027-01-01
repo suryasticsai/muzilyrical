@@ -16,22 +16,15 @@ export const RAGina = {
 
   createFloatingBtn() {
     if (this.btn) return;
-    // Adopt the static FAB already in index.html if present (avoid duplicates)
+    // No floating orb by design — RAGina lives in the Studio text tools and song cards.
+    // Adopt a FAB only if the page provides one.
     const existing = document.getElementById('ragina-fab');
-    if (existing) {
-      this.btn = existing;
-      if (!existing.dataset.wired) {
-        existing.dataset.wired = '1';
-        existing.addEventListener('click', () => this.toggleModal());
-      }
-      return;
+    if (!existing) { this.btn = null; return; }
+    this.btn = existing;
+    if (!existing.dataset.wired) {
+      existing.dataset.wired = '1';
+      existing.addEventListener('click', () => this.toggleModal());
     }
-    this.btn = document.createElement('button');
-    this.btn.id = 'ragina-fab';
-    this.btn.title = 'Ask RAGina AI';
-    this.btn.innerHTML = '<span style="font-size:1.4rem">✨</span><span class="fab-label">RAGina</span>';
-    this.btn.addEventListener('click', () => this.toggleModal());
-    document.body.appendChild(this.btn);
   },
 
   createModal() {
