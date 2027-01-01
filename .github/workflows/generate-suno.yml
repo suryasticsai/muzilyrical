@@ -1,0 +1,75 @@
+name: Generate with SunoAPI
+
+# Owner-triggered only (Actions → Run workflow). Uses the SUNOAPI_KEY repo secret.
+# "check" mode is read-only and spends no credits. "generate" spends sunoapi.org credits
+# and commits the finished song into library/<Author>/<Title>/ in this repo.
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "check = validate key only (free) · generate = create a song (uses credits)"
+        required: true
+        type: choice
+        options: [check, generate]
+        default: check
+      prompt:
+        description: "Song prompt / lyrics direction (generate mode)"
+        required: false
+        type: string
+        default: "A peaceful acoustic guitar melody with soft vocals, folk style"
+      title:
+        description: "Song title (folder name)"
+        required: false
+        type: string
+        default: "My Song"
+      style:
+        description: "Style, e.g. Folk Pop (custom mode)"
+        required: false
+        type: string
+        default: ""
+      instrumental:
+        description: "Instrumental only (no vocals)"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  suno:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate SUNOAPI_KEY secret (no credits spent)
+        env:
+          SUNOAPI_KEY: ${{ secrets.SUNOAPI_KEY }}
+        run: |
+          if [ -z "$SUNOAPI_KEY" ]; then echo "::error::SUNOAPI_KEY secret is empty"; exit 1; fi
+          python3 scripts/generate_suno.py --check
+
+      - name: Generate song with SunoAPI (uses credits)
+        if: ${{ inputs.action == 'generate' }}
+        env:
+          SUNOAPI_KEY: ${{ secrets.SUNOAPI_KEY }}
+        run: |
+          ARGS=(--prompt "${{ inputs.prompt }}" --title "${{ inputs.title }}")
+          if [ -n "${{ inputs.style }}" ]; then ARGS+=(--style "${{ inputs.style }}"); fi
+          if [ "${{ inputs.instrumental }}" = "true" ]; then ARGS+=(--instrumental); fi
+          python3 scripts/generate_suno.py "${ARGS[@]}"
+
+      - name: Commit generated song into the repo library
+        if: ${{ inputs.action == 'generate' }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add library/
+          if git diff --cached --quiet; then
+            echo "Nothing new to commit."
+          else
+            git commit -m "Add generated song via SunoAPI workflow"
+            git push
+          fi

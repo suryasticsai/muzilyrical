@@ -69,6 +69,15 @@
       <p class="small hint">Sets your download folders and YouTube metadata. Created automatically — edit below, it saves as you type.</p>
       <textarea id="configYml" rows="4" placeholder="# config.yml …"></textarea>
       <div class="small hint" id="configStatus">Loading config…</div>
+      <div style="margin-top:12px;border-top:1px solid var(--border);padding-top:10px">
+        <label>SunoAPI key (optional — stored only in this browser, never in code)</label>
+        <div class="row gap-8">
+          <input type="password" id="sunoApiKeyInput" placeholder="Paste your sunoapi.org key (optional)" autocomplete="off">
+          <button class="btn" id="btnSaveSunoKey">Save in browser</button>
+          <button class="btn" id="btnTestSunoKey">Test key</button>
+        </div>
+        <p class="small hint">The same key also lives as the repo secret <code>SUNOAPI_KEY</code> for the Actions <b>“Generate with SunoAPI”</b> workflow (repo → Actions → Run workflow). The website itself never contains the key — GitHub Pages cannot read secrets. If you ever shared the key publicly, rotate it and update both places.</p>
+      </div>
     </div>
 
     <!-- Add songs: links OR file upload -->
@@ -397,6 +406,7 @@ import { extractSongUuids } from './js/links.js';
 import { downloadSong, importMp3File, saveAudioToDownloads, setToast, setNotify } from './js/download.js';
 import { cleanLyrics, toLrc, toSrt, toTxt, downloadText, autoSpaceLines, raginaEnhance } from './js/lyrics.js';
 import { analyzeVoice, assignLinesSmart, evenTimedLines } from './js/voice.js';
+import { getSunoApiKey, setSunoApiKey, testSunoApiKey } from './js/sunoapi.js';
 
 const ICON = {
   download: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0l-4-4m4 4l4-4"/><path d="M4 17v2a1 1 0 001 1h14a1 1 0 001-1v-2"/></svg>',
@@ -643,6 +653,29 @@ fadeSeconds: ${config.fadeSeconds}`.trim();
     setTimeout(() => $('#configStatus').textContent = '✅ config.yml auto-created and saved to your browser', 2000);
   });
 }
+
+/* ---------- SunoAPI key (browser-local only) ---------- */
+{
+  const saved = getSunoApiKey();
+  if (saved) $('#sunoApiKeyInput').value = saved;
+}
+$('#btnSaveSunoKey')?.addEventListener('click', () => {
+  setSunoApiKey($('#sunoApiKeyInput').value);
+  notify('✅ SunoAPI key saved in this browser only (localStorage). It is never committed to the repo.', 'success', true);
+});
+$('#btnTestSunoKey')?.addEventListener('click', async () => {
+  const key = $('#sunoApiKeyInput').value.trim();
+  if (!key) { notify('⚠️ Paste a sunoapi.org key first.', 'warn', true); return; }
+  const btn = $('#btnTestSunoKey'); const orig = btn.textContent;
+  btn.disabled = true; btn.textContent = 'Testing…';
+  try {
+    await testSunoApiKey(key);
+    setSunoApiKey(key);
+    notify('✅ <b>Key is valid</b> (sunoapi.org accepted it — no credits spent by this check).', 'success', true);
+  } catch (e) {
+    notify(`❌ Key test failed: ${escapeHtml(e.message)}`, 'error', true);
+  } finally { btn.disabled = false; btn.textContent = orig; }
+});
 
 /* ---------- parse links ---------- */
 $('#btnParseLinks').addEventListener('click', async () => {
