@@ -478,7 +478,8 @@ function songCardHtml(s) {
       <div class="song-cover-wrap song-id" title="Click to toggle lyrics">${cover}</div>
       <div class="song-meta song-id" title="Click to toggle lyrics" style="cursor:pointer">
         <div style="font-weight:700">${escapeHtml(s.title || 'Untitled')}</div>
-        <div class="muted">${escapeHtml(s.author || config.author || 'Artist')} — ${escapeHtml(config.label || 'Independent')} · ${songFolder(s, config)}</div>
+        <div class="muted">${escapeHtml(s.author || config.author || 'Artist')} — ${escapeHtml(config.label || 'Independent')} · ${songFolder(s, config)}${s.handle ? ' · @' + escapeHtml(s.handle) : ''}</div>
+        ${s.description ? `<div class="muted" style="margin-top:2px" title="${escapeHtml(s.description)}">${escapeHtml(String(s.description).slice(0, 110))}${String(s.description).length > 110 ? '…' : ''}</div>` : ''}
         ${prog}
       </div>
       <div class="song-actions">

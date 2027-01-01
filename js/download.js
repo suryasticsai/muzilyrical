@@ -78,12 +78,74 @@ async function fetchTitle(uuid, signal) {
   } catch (e) { return null; }
 }
 
+/* Best-effort: scrape the public song page for embedded metadata.
+   suno.com sends no CORS headers today, so this usually fails in-browser and
+   simply returns null — the reliable path is the "Fetch song metadata" GitHub
+   Actions workflow (scripts/fetch_metadata.py), which does the same scrape
+   server-side and commits metadata.json + lyrics.txt into the repo library. */
+function extractMetaFromHtml(html, uuid) {
+  const un = html.replace(/\\"/g, '"');
+  const anchor = un.indexOf('audio_url');
+  const win = anchor >= 0 ? un.slice(Math.max(0, anchor - 3500), anchor + 12000) : un;
+  const field = (key) => {
+    const re = new RegExp(key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '"?\\s*:\\s*("(?:[^"\\\\]|\\\\.)*"|[0-9.]+|true|false|null)');
+    const m = win.match(re);
+    if (!m) return null;
+    const raw = m[1];
+    if (raw.startsWith('"')) { try { return JSON.parse(raw); } catch (_) { return raw.slice(1, -1); } }
+    if (raw === 'true') return true;
+    if (raw === 'false' || raw === 'null') return null;
+    const num = Number(raw);
+    return isNaN(num) ? raw : num;
+  };
+  const og = (prop) => {
+    const m = html.match(new RegExp(`property="${prop}" content="([^"]*)"`));
+    return m ? m[1] : null;
+  };
+  let lyrics = null;
+  const lm = un.match(/"metadata"\s*:\s*\{[^}]*"prompt"\s*:\s*"((?:[^"\\]|\\.)*)"/);
+  if (lm) {
+    try { lyrics = JSON.parse('"' + lm[1] + '"'); } catch (_) { lyrics = lm[1]; }
+    if (lyrics && lyrics.includes('\\n')) lyrics = lyrics.replace(/\\n/g, '\n');
+  }
+  return {
+    title: field('"title"') || og('og:title'),
+    handle: field('"handle"'),
+    description: field('"tags"') || og('og:description'),
+    displayTags: field('"display_tags"'),
+    duration: field('"duration"'),
+    imageUrl: field('"image_url"') || og('og:image'),
+    imageLargeUrl: field('"image_large_url"') || og('og:image'),
+    avatarUrl: field('"avatar_image_url"'),
+    createdAt: field('"created_at"'),
+    modelVersion: field('"major_model_version"'),
+    modelName: field('"model_name"'),
+    playCount: field('"play_count"'),
+    upvoteCount: field('"upvote_count"'),
+    lyrics: lyrics && lyrics.trim() ? lyrics : null,
+    uuid
+  };
+}
+
+async function fetchPageMeta(uuid, signal) {
+  try {
+    const res = await fetch(sunoPageUrl(uuid), { mode: 'cors', headers: { Accept: 'text/html' }, signal });
+    if (!res.ok) return null;
+    const html = await res.text();
+    const meta = extractMetaFromHtml(html, uuid);
+    return meta && (meta.title || meta.handle || meta.lyrics) ? meta : null;
+  } catch (_) { return null; }
+}
+
 /* Fetch a public Suno song's audio + metadata from the link alone. */
 export async function fetchSunoSong(uuid, onProgress, signal) {
   if (!UUID_RE.test(uuid)) throw new Error('Invalid Suno song UUID');
 
-  const titleInfo = await fetchTitle(uuid, signal);
-  const title = (titleInfo && titleInfo.title) ? titleInfo.title : `Suno Song ${uuid.slice(0, 8)}`;
+  const [titleInfo, pageMeta] = await Promise.all([
+    fetchTitle(uuid, signal),
+    fetchPageMeta(uuid, signal)
+  ]);
+  const title = (pageMeta && pageMeta.title) || (titleInfo && titleInfo.title) || `Suno Song ${uuid.slice(0, 8)}`;
 
   // Audio candidates: CloudFront m4a (works, CORS open) -> CDN mp4 -> CDN mp3 (often 403)
   const candidates = [cloudFrontM4a(uuid), cdnMp4(uuid), cdnMp3(uuid)];
@@ -92,8 +154,8 @@ export async function fetchSunoSong(uuid, onProgress, signal) {
   const ext = url.endsWith('.m4a') || contentType.includes('mp4') ? 'm4a' : (contentType.includes('mpeg') || url.endsWith('.mp3') ? 'mp3' : 'audio');
   const file = new File([blob], `${safeTitle(title)}.${ext}`, { type: contentType });
   return {
-    blob, file, url, title, uuid,
-    coverUrl: coverUrl(uuid),
+    blob, file, url, title, uuid, meta: pageMeta,
+    coverUrl: (pageMeta && pageMeta.imageLargeUrl) || coverUrl(uuid),
     sourceUrl: url,
     fetchedAt: Date.now(),
   };
@@ -131,6 +193,7 @@ export async function downloadSong(song, onProgress) {
     }, controller.signal);
     clearTimeout(timeout);
 
+    const meta = result.meta || {};
     const patch = {
       status: 'downloaded',
       progress: 100,
@@ -141,7 +204,18 @@ export async function downloadSong(song, onProgress) {
       coverUrl: result.coverUrl,
       fetchedAt: result.fetchedAt,
       downloadedAt: Date.now(),
-      duration: await probeDuration(result.blob).catch(() => 0),
+      duration: (await probeDuration(result.blob).catch(() => 0)) || meta.duration || 0,
+      handle: meta.handle || null,
+      description: meta.description || null,
+      displayTags: meta.displayTags || null,
+      avatarUrl: meta.avatarUrl || null,
+      createdAt: meta.createdAt || null,
+      modelVersion: meta.modelVersion || null,
+      modelName: meta.modelName || null,
+      playCount: meta.playCount ?? null,
+      upvoteCount: meta.upvoteCount ?? null,
+      lyricsRaw: meta.lyrics || song.lyricsRaw || null,
+      lyricsSource: meta.lyrics ? 'suno-page' : (song.lyricsSource || null),
     };
     await updateSong(song.id, patch);
     toast(`✅ Saved "${patch.title}" to library`, 'success');
