@@ -1,5 +1,5 @@
 // Muzilyrical — video export (canvas recording) + YouTube Studio metadata
-import { updateSong } from './config.js';
+import { drawVideoFrame, VIDEO_DEFAULTS } from './frame.js';
 
 const RES = {
   '16:9': { w: 1280, h: 720 },
@@ -11,8 +11,29 @@ export const Exporter = {
   canvas: null, ctx: null, stream: null, recorder: null,
   audio: null, chunks: [], duration: 0,
   onProgress: null, onFinished: null,
+  settings: { ...VIDEO_DEFAULTS },
+  waveObj: null, bgImg: null, coverImg: null,
+  currentTitle: '', currentArtist: '', currentHandle: '', currentLines: [],
 
-  start({ song, lines, aspect, coverBlob, length = 'full', fade = 1 }) {
+  async decodeWave(blob) {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      const ac = new AC();
+      const buf = await ac.decodeAudioData(await blob.arrayBuffer());
+      const data = buf.getChannelData(0);
+      const target = 600, out = new Float32Array(target), step = data.length / target;
+      for (let i = 0; i < target; i++) {
+        let m = 0; const s = Math.floor(i * step), e = Math.floor((i + 1) * step);
+        for (let j = s; j < e; j++) m = Math.max(m, Math.abs(data[j]));
+        out[i] = m;
+      }
+      return { data: out, duration: buf.duration };
+    } catch (_) { return null; }
+  },
+
+  start({ song, lines, aspect, coverBlob, length = 'full', fade = 1, settings }) {
+    this.settings = { ...VIDEO_DEFAULTS, ...(settings || {}) };
+    this.currentLines = lines || this.currentLines || [];
     return new Promise((resolve, reject) => {
       const res = RES[aspect] || RES['16:9'];
       this.canvas = document.createElement('canvas');
@@ -32,9 +53,23 @@ export const Exporter = {
         : (MediaRecorder.isTypeSupported('video/webm') ? 'video/webm' : null);
       if (!mime) return reject(new Error('MediaRecorder not supported in this browser'));
 
-      audio.addEventListener('loadedmetadata', () => {
+      audio.addEventListener('loadedmetadata', async () => {
         if (length === 'full') recordSec = audio.duration;
+        this.waveObj = await this.decodeWave(song.mp3Blob).catch(() => null);
+        if (coverBlob && !this.coverImg) { try { await this.setCover(coverBlob); } catch (_) {} }
         this.stream = this.canvas.captureStream(30);
+        // Include the song audio in the recording (Shortwave-style export with sound)
+        try {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          this._ac = new AC();
+          const dest = this._ac.createMediaStreamDestination();
+          const srcNode = this._ac.createMediaElementSource(audio);
+          srcNode.connect(dest);
+          srcNode.connect(this._ac.destination);
+          const at = dest.stream.getAudioTracks()[0];
+          if (at) this.stream.addTrack(at);
+          this._ac.resume?.();
+        } catch (e) { /* fall back to silent video; audio still plays audibly */ }
         try {
           this.recorder = new MediaRecorder(this.stream, { mimeType: mime });
         } catch (e) {
@@ -81,91 +116,14 @@ export const Exporter = {
     this.rafId = requestAnimationFrame(draw);
   },
 
-  /* ---------- frame drawing ---------- */
+  /* ---------- frame drawing (shared Shortwave-style renderer) ---------- */
   drawFrame(t, total, fade) {
-    const { w, h } = { w: this.canvas.width, h: this.canvas.height };
-    const ctx = this.ctx;
-    const prog = Math.max(0, Math.min(1, t / total));
-
-    // fade
-    let alpha = 1;
-    if (fade > 0) {
-      if (t < fade) alpha = t / fade;
-      if (t > total - fade) alpha = (total - t) / fade;
-    }
-    ctx.save();
-    ctx.globalAlpha = alpha;
-
-    // background gradient
-    const grad = ctx.createLinearGradient(0, 0, 0, h);
-    grad.addColorStop(0, '#0b0c10');
-    grad.addColorStop(1, '#12141e');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, w, h);
-
-    // blurred cover as backdrop
-    this.drawCoverBackdrop(ctx, w, h);
-
-    // cover artwork centered
-    this.drawCover(ctx, w, h);
-
-    // title / artist
-    ctx.fillStyle = 'rgba(255,255,255,0.95)';
-    ctx.font = `bold ${Math.round(w / 24)}px ui-sans-serif, system-ui`;
-    ctx.textAlign = 'center';
-    ctx.fillText(this.currentTitle || 'Song Title', w / 2, h * 0.58);
-    ctx.fillStyle = 'rgba(255,255,255,0.7)';
-    ctx.font = `normal ${Math.round(w / 40)}px ui-sans-serif, system-ui`;
-    ctx.fillText(this.currentArtist || 'Artist', w / 2, h * 0.64);
-
-    // current lyric line
-    const line = this.currentLines.find(l => t >= l.start && t <= l.end);
-    if (line) {
-      ctx.fillStyle = 'rgba(255,255,255,0.98)';
-      ctx.font = `bold ${Math.round(w / 16)}px ui-sans-serif, system-ui`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      // simple outline
-      ctx.strokeStyle = 'rgba(0,0,0,0.55)';
-      ctx.lineWidth = Math.round(w / 120);
-      ctx.strokeText(line.text, w / 2, h * 0.78);
-      ctx.fillText(line.text, w / 2, h * 0.78);
-    }
-
-    // progress bar
-    ctx.fillStyle = 'rgba(124, 92, 255, 0.8)';
-    ctx.fillRect(0, h - 6, w * prog, 6);
-
-    ctx.restore();
-  },
-
-  drawCoverBackdrop(ctx, w, h) {
-    if (!this.coverImg) return;
-    ctx.save();
-    const size = Math.max(w, h) * 1.6;
-    ctx.drawImage(this.coverImg, w / 2 - size / 2, h / 2 - size / 2, size, size);
-    ctx.filter = 'blur(40px) brightness(0.35)';
-    ctx.globalCompositeOperation = 'destination-in';
-    ctx.fillStyle = '#000';
-    ctx.fillRect(0, 0, w, h);
-    ctx.restore();
-  },
-
-  drawCover(ctx, w, h) {
-    if (!this.coverImg) {
-      // fallback: letter badge
-      ctx.fillStyle = '#4f46e5';
-      ctx.beginPath();
-      ctx.arc(w / 2, h * 0.42, Math.min(w, h) * 0.14, 0, Math.PI * 2);
-      ctx.fill();
-      return;
-    }
-    const box = Math.min(w, h) * 0.62;
-    ctx.save();
-    ctx.shadowColor = 'rgba(0,0,0,0.5)';
-    ctx.shadowBlur = 20;
-    ctx.drawImage(this.coverImg, w / 2 - box / 2, h * 0.42 - box / 2, box, box);
-    ctx.restore();
+    drawVideoFrame(this.ctx, {
+      w: this.canvas.width, h: this.canvas.height, t, total, fade,
+      title: this.currentTitle || '', artist: this.currentArtist || '', handle: this.currentHandle || '',
+      lines: this.currentLines || [], coverImg: this.coverImg, bgImg: this.bgImg,
+      settings: this.settings, wave: this.waveObj
+    });
   },
 
   /* ---------- youtube metadata ---------- */
@@ -201,5 +159,15 @@ export const Exporter = {
       img.src = URL.createObjectURL(blob);
     });
   },
-  clearCover() { this.coverImg = null; }
+  clearCover() { this.coverImg = null; },
+
+  setBg(blob) {
+    return new Promise((res) => {
+      const img = new Image();
+      img.onload = () => { this.bgImg = img; res(img); };
+      img.onerror = () => res(null);
+      img.src = URL.createObjectURL(blob);
+    });
+  },
+  clearBg() { this.bgImg = null; }
 };

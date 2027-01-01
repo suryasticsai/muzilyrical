@@ -1,5 +1,6 @@
-// Muzilyrical — Studio: waveform, playback, lyrics timing editor
+// Muzilyrical — Studio: waveform, playback, lyrics timing editor, Shortwave-style preview
 import { updateSong } from './config.js';
+import { drawVideoFrame, VIDEO_DEFAULTS } from './frame.js';
 
 export const Studio = {
   audio: null,
@@ -18,14 +19,21 @@ export const Studio = {
   isPlaying: false,
   onTimeUpdate: null,  // callback(currentTime)
   onLineChange: null,  // callback(lines)
+  // Shortwave-style preview state
+  waveCanvas: null, waveCtx: null, waveW: 0, waveH: 0,
+  settings: { ...VIDEO_DEFAULTS },
+  videoMeta: { title: '', artist: '', handle: '' },
+  coverImg: null, bgImg: null, audioDuration: 0,
 
   /* ---------- init ---------- */
-  init({ audioEl, canvas, playhead, timechip }) {
+  init({ audioEl, canvas, waveCanvas, playhead, timechip }) {
     this.audio = audioEl;
     this.playheadEl = playhead;
     this.timeEl = timechip;
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
+    this.waveCanvas = waveCanvas || null;
+    this.waveCtx = this.waveCanvas ? this.waveCanvas.getContext('2d') : null;
 
     this.audio.addEventListener('loadedmetadata', () => {
       this.duration = this.audio.duration;
@@ -35,8 +43,9 @@ export const Studio = {
     this.audio.addEventListener('ended', () => { this.isPlaying = false; this.drawPlayhead(); });
 
     // click waveform to seek
-    this.canvas.addEventListener('click', (e) => {
-      const rect = this.canvas.getBoundingClientRect();
+    const seekTarget = this.waveCanvas || this.canvas;
+    seekTarget.addEventListener('click', (e) => {
+      const rect = seekTarget.getBoundingClientRect();
       const x = e.clientX - rect.left;
       this.seek((x / rect.width) * this.duration);
     });
@@ -46,15 +55,23 @@ export const Studio = {
   },
 
   resize() {
-    const rect = this.canvas.parentElement.getBoundingClientRect();
     const dpr = window.devicePixelRatio || 1;
-    this.canvas.width = rect.width * dpr;
-    this.canvas.height = rect.height * dpr;
-    this.ctx.scale(dpr, dpr);
+    const rect = this.canvas.parentElement.getBoundingClientRect();
+    this.canvas.width = Math.max(1, rect.width * dpr);
+    this.canvas.height = Math.max(1, rect.height * dpr);
+    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     this.width = rect.width;
     this.height = rect.height;
+    if (this.waveCanvas) {
+      const wr = this.waveCanvas.parentElement.getBoundingClientRect();
+      this.waveCanvas.width = Math.max(1, wr.width * dpr);
+      this.waveCanvas.height = Math.max(1, wr.height * dpr);
+      this.waveCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      this.waveW = wr.width; this.waveH = wr.height;
+    }
     this.drawWaveform();
     this.drawPlayhead();
+    this.drawPreview();
   },
 
   /* ---------- load song ---------- */
@@ -70,8 +87,18 @@ export const Studio = {
     this.ac = new (window.AudioContext || window.webkitAudioContext)();
     const ab = await song.mp3Blob.arrayBuffer();
     const buf = await this.ac.decodeAudioData(ab);
-    this.waveData = this.downsample(buf.getChannelData(0), Math.round(this.width || 400));
+    this.audioDuration = buf.duration;
+    this.waveData = this.downsample(buf.getChannelData(0), 600);
+    // Cover art from Suno (once per song; user upload overrides via setCoverBlob)
+    if (song.coverUrl && this._coverSongId !== song.id) {
+      this._coverSongId = song.id;
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => { this.coverImg = img; this.drawPreview(); };
+      img.src = song.coverUrl;
+    }
     this.drawWaveform();
+    this.drawPreview();
   },
 
   downsample(data, targetLen) {
@@ -88,22 +115,68 @@ export const Studio = {
   },
 
   drawWaveform() {
-    if (!this.ctx || !this.waveData) return;
-    const w = this.width, h = this.height;
-    this.ctx.clearRect(0, 0, w, h);
-    this.ctx.strokeStyle = '#4f46e5';
-    this.ctx.lineWidth = 1.4;
-    this.ctx.beginPath();
+    const ctx = this.waveCtx || this.ctx;
+    if (!ctx || !this.waveData) return;
+    const w = this.waveCtx ? this.waveW : this.width, h = this.waveCtx ? this.waveH : this.height;
+    if (!w || !h) return;
+    ctx.clearRect(0, 0, w, h);
+    ctx.strokeStyle = '#4f46e5';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
     const step = w / Math.max(1, this.waveData.length);
     const mid = h / 2;
     for (let i = 0; i < this.waveData.length; i++) {
       const v = this.waveData[i] * (mid - 6);
       const x = i * step + step / 2;
-      if (i === 0) this.ctx.moveTo(x, mid - v);
-      else this.ctx.lineTo(x, mid - v);
-      this.ctx.lineTo(x, mid + v);
+      if (i === 0) ctx.moveTo(x, mid - v);
+      else ctx.lineTo(x, mid - v);
+      ctx.lineTo(x, mid + v);
     }
-    this.ctx.stroke();
+    ctx.stroke();
+    if (this.duration && this.audio) {
+      const px = (this.audio.currentTime / this.duration) * w;
+      ctx.strokeStyle = '#9b86ff'; ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.moveTo(px, 0); ctx.lineTo(px, h); ctx.stroke();
+    }
+  },
+
+  /* ---------- Shortwave-style live preview (what you see = what exports) ---------- */
+  setSettings(patch) {
+    Object.assign(this.settings, patch || {});
+    this.drawPreview();
+  },
+  setCoverBlob(blob) {
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => { this.coverImg = img; this.drawPreview(); resolve(img); };
+      img.onerror = () => resolve(null);
+      img.src = URL.createObjectURL(blob);
+    });
+  },
+  setBgBlob(blob) {
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => { this.bgImg = img; this.drawPreview(); resolve(img); };
+      img.onerror = () => resolve(null);
+      img.src = URL.createObjectURL(blob);
+    });
+  },
+  drawPreview() {
+    if (!this.ctx || !this.width || !this.height) return;
+    const song = this.currentSong || {};
+    drawVideoFrame(this.ctx, {
+      w: this.width, h: this.height,
+      t: this.audio ? this.audio.currentTime : 0,
+      total: this.duration || song.duration || 0,
+      fade: 0,
+      title: this.videoMeta.title || song.title || '',
+      artist: this.videoMeta.artist || '',
+      handle: this.videoMeta.handle || '',
+      lines: this.lines,
+      coverImg: this.coverImg, bgImg: this.bgImg,
+      settings: this.settings,
+      wave: this.waveData ? { data: this.waveData, duration: this.audioDuration || this.duration } : null
+    });
   },
 
   /* ---------- playback ---------- */
@@ -122,11 +195,14 @@ export const Studio = {
   tick() {
     if (!this.isPlaying) return;
     this.drawPlayhead();
+    this.drawPreview();
+    this.drawWaveform();
     if (this.onTimeUpdate) this.onTimeUpdate(this.audio.currentTime);
     this.rafId = requestAnimationFrame(() => this.tick());
   },
   onTime() {
     this.drawPlayhead();
+    this.drawPreview();
     this.setActiveLine(this.audio.currentTime);
     if (this.onTimeUpdate) this.onTimeUpdate(this.audio.currentTime);
   },
@@ -156,6 +232,7 @@ export const Studio = {
       end: l.end != null ? l.end : (l.start || 0) + 4
     }));
     if (this.onLineChange) this.onLineChange([...this.lines]);
+    this.drawPreview();
   },
   addLine(text = '') {
     const t = this.audio ? this.audio.currentTime : 0;

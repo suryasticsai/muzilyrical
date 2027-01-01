@@ -104,18 +104,20 @@
     <h2>Studio <em>adjust lyrics to MP3 · pick video size · design album art</em></h2>
 
     <div class="section">
-      <div class="section-title">Song</div>
+      <div class="section-title">1 · Load a song</div>
+      <p class="small hint">Pick from your library, upload MP3/WAV/M4A/OGG, or drag &amp; drop a file onto the preview →</p>
       <div class="row gap-8" style="align-items:end">
         <div>
           <label>Library song</label>
           <select id="studioSong"></select>
         </div>
         <button class="btn primary" id="btnLoadStudioSong">Load into studio</button>
+        <button class="btn" id="btnStudioUpload">📁 Upload MP3/M4A</button>
         <a class="btn" id="btnStudioDownload" href="#" download style="margin-left:auto;display:none;text-decoration:none">💾 Download Audio</a>
         <label style="margin-left:auto">Aspect</label>
         <div style="display:flex;gap:6px">
-          <button class="btn aspect-btn active" data-ratio="16:9">16:9 YouTube</button>
-          <button class="btn aspect-btn" data-ratio="9:16">9:16 Shorts / Reels</button>
+          <button class="btn aspect-btn" data-ratio="16:9">16:9 YouTube</button>
+          <button class="btn aspect-btn active" data-ratio="9:16">9:16 Shorts / Reels</button>
           <button class="btn aspect-btn" data-ratio="1:1">1:1 Square</button>
         </div>
       </div>
@@ -126,7 +128,7 @@
         <div class="preview-wrap" id="previewWrap" style="--r:16/9">
           <canvas id="stage"></canvas>
           <div id="playhead"></div>
-          <div class="stage-aspect" id="stageAspect">16:9</div>
+          <div class="stage-aspect" id="stageAspect">9:16</div>
         </div>
         <div class="playback">
           <button class="btn" id="btnPlay">▶ Play</button>
@@ -151,18 +153,80 @@
       </div>
 
       <div class="section" style="display:flex;flex-direction:column;gap:10px">
+        <!-- Step 2: Look (Shortwave-style) -->
+        <div style="border-bottom:1px solid var(--border); padding-bottom:12px">
+          <div class="section-title">2 · Look</div>
+          <div class="row gap-8">
+            <div><label>Visualizer</label>
+              <select id="vizStyle">
+                <option value="bars" selected>Bars</option><option value="ring">Ring</option>
+                <option value="wave">Wave</option><option value="particles">Particles</option><option value="none">None</option>
+              </select></div>
+            <div><label>Effect</label>
+              <select id="fxStyle">
+                <option value="none" selected>None</option><option value="zoom">Zoom punch</option>
+                <option value="glitch">Glitch</option><option value="vhs">VHS</option>
+                <option value="bokeh">Bokeh light</option><option value="sparkle">✨ Sparkle</option>
+                <option value="film">Film grain</option><option value="hearts">💗 Hearts</option>
+                <option value="sakura">🌸 Sakura</option><option value="snow">❄️ Snow</option>
+                <option value="confetti">🎊 Confetti</option><option value="bubbles">🫧 Bubbles</option>
+                <option value="star">🌠 Shooting star</option>
+              </select></div>
+          </div>
+          <div class="row gap-8" style="margin-top:8px">
+            <div><label>Color</label>
+              <select id="vizColor">
+                <option value="#7c5cff" selected>Violet</option><option value="#22d3ee">Cyan</option>
+                <option value="#f472b6">Pink</option><option value="#f59e0b">Gold</option><option value="#34d399">Green</option>
+              </select></div>
+            <div><label>Background</label>
+              <select id="bgMode">
+                <option value="blur" selected>Cover + blurred margins</option>
+                <option value="full">Full frame</option>
+              </select></div>
+          </div>
+          <div class="row gap-8" style="margin-top:8px;align-items:end">
+            <div><label>Background image (optional)</label><input type="file" id="bgInput" accept="image/*"></div>
+            <div><label>Cover size <span id="coverSizeVal">100%</span></label><input type="range" id="coverSize" min="40" max="100" value="100"></div>
+          </div>
+        </div>
+
         <div class="lyrics-editor">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-            <span class="section-title">Lyrics timing</span>
-            <div style="display:flex;gap:6px">
-              <button class="btn small" id="btnAddLine">+ Add line</button>
-              <button class="btn small" id="btnRaginaStudio">✨ RAGina enhance</button>
-            </div>
+            <span class="section-title">3 · Text &amp; lyrics</span>
+            <button class="btn small" id="btnAddLine">+ Add line</button>
           </div>
-          <textarea id="studioLyricsInput" rows="3" placeholder="Paste lyrics here… then Auto-sync spreads them across the full song length" style="margin-bottom:8px"></textarea>
-          <button class="btn small primary full" id="btnStudioAutoSync">✨ Auto-sync lyrics to song length</button>
+          <div class="row gap-8">
+            <div><label>Song title</label><input id="vidTitle" placeholder="Song title"></div>
+            <div><label>Artist</label><input id="vidArtist" placeholder="Artist"></div>
+          </div>
+          <div class="row gap-8" style="margin-top:8px">
+            <div><label>Font</label>
+              <select id="vidFont">
+                <option value="sans" selected>Sans (standard)</option><option value="impact">Bold impact</option>
+                <option value="rounded">Rounded</option><option value="serif">Serif (emotional)</option>
+                <option value="hand">Handwritten</option><option value="pop">Pop</option>
+              </select></div>
+            <div><label>@handle</label><input id="vidHandle" placeholder="@yourhandle"></div>
+          </div>
+          <div class="row gap-8" style="margin-top:8px">
+            <div><label>Title size <span id="titleSizeVal">100%</span></label><input type="range" id="titleSize" min="50" max="200" value="100"></div>
+            <div><label>Lyric size <span id="lyricSizeVal">100%</span></label><input type="range" id="lyricSize" min="50" max="200" value="100"></div>
+          </div>
+          <textarea id="studioLyricsInput" rows="3" placeholder="Paste basic lyrics here ([Verse]/[Chorus] headers auto-removed)…" style="margin-top:10px"></textarea>
+          <div class="ctrl-row" style="margin:8px 0">
+            <button class="btn small" id="btnPasteLyrics">📋 Paste</button>
+            <button class="btn small" id="btnRaginaStudio">✨ RAGina polish</button>
+            <button class="btn small primary" id="btnStudioAutoSync">✨ Auto-sync to song length</button>
+            <button class="btn small" id="btnMakeLrc">🎵 RAGina → timed .LRC</button>
+          </div>
+          <div class="ctrl-row" style="margin:0 0 8px">
+            <button class="btn small" id="btnTapMode">🎤 Tap-timing: OFF</button>
+            <button class="btn small primary" id="btnTapNow" disabled>🎤 Line started!</button>
+          </div>
+          <pre id="lrcPreview" class="lrc-preview" style="display:none"></pre>
           <div id="lyricLines"></div>
-          <p class="small hint">Auto-sync spreads each line evenly over the song’s real duration. Then tap a line’s time or play &amp; capture to fine-tune. RAGina can polish the words.</p>
+          <p class="small hint">Shortwave-style: play the song and tap <b>🎤 Line started!</b> as each line begins — or one-tap Auto-sync. ▶ on a line previews from there. Export is step 4 in the Export tab.</p>
         </div>
 
         <div style="border-top:1px solid var(--border); padding-top:10px">
@@ -314,7 +378,7 @@
 import { loadConfig, saveConfig, songFolder, addSong, updateSong, loadSongs, removeSong, db } from './js/config.js';
 import { extractSongUuids } from './js/links.js';
 import { downloadSong, importMp3File, saveAudioToDownloads, setToast, setNotify } from './js/download.js';
-import { cleanLyrics, toLrc, toSrt, toTxt, downloadText, autoSpaceLines } from './js/lyrics.js';
+import { cleanLyrics, toLrc, toSrt, toTxt, downloadText, autoSpaceLines, raginaEnhance } from './js/lyrics.js';
 import { Studio } from './js/studio.js';
 import { Exporter } from './js/export.js';
 import { generatePrompt, randomPrompt, downloadPrompt } from './js/albumart.js';
@@ -595,13 +659,14 @@ $('#btnParseLinks').addEventListener('click', async () => {
 
 /* ---------- studio ---------- */
 const aspectBtns = document.querySelectorAll('#tab-studio .aspect-btn');
-let studioAspect = '16:9';
+let studioAspect = '9:16';
 aspectBtns.forEach(b => b.addEventListener('click', () => {
   aspectBtns.forEach(x => x.classList.remove('active'));
   b.classList.add('active');
   studioAspect = b.dataset.ratio;
   Studio.setAspect(studioAspect);
   $('#stageAspect').textContent = studioAspect;
+  const expSel = $('#expAspect'); if (expSel) expSel.value = studioAspect;
 }));
 
 function refreshStudioSelect() {
@@ -652,6 +717,12 @@ async function loadSongIntoStudio(song) {
   }
   const dur = (Studio.duration && isFinite(Studio.duration)) ? Studio.duration : (song.duration || 0);
   if (dur && !song.duration) { song.duration = dur; updateSong(song.id, { duration: dur }).catch(() => {}); }
+  // Shortwave step 2/3: restore this song's saved look + text
+  applyVideoSettings(song.videoSettings || {});
+  if (!$('#vidTitle').value) $('#vidTitle').value = song.title || '';
+  if (!$('#vidArtist').value) $('#vidArtist').value = config.author || '';
+  Studio.videoMeta = { title: $('#vidTitle').value.trim(), artist: $('#vidArtist').value.trim(), handle: $('#vidHandle').value.trim() };
+  Studio.drawPreview();
   // Auto-sync lyrics by song length when we have raw lyrics but no timed lines yet
   const raw = song.lyricsRaw || (document.querySelector(`#lyricText-${song.id}`)?.value || '');
   if ((!song.lines || !song.lines.length) && raw && raw.trim() && dur) {
@@ -717,6 +788,7 @@ function renderLyricEditorByLines(lines, activeIdx) {
       <span class="lyric-time"><input type="number" step="0.1" value="${l.start}" data-id="${l.id}" data-field="start"> → <input type="number" step="0.1" value="${l.end}" data-id="${l.id}" data-field="end"></span>
       <input type="text" class="lyric-text-input" value="${escapeHtml(l.text)}" data-id="${l.id}">
       <span class="lyric-drag" data-id="${l.id}" title="drag not available in MVP — use time inputs">⋮⋮</span>
+      <button class="lyric-play btn small" data-id="${l.id}" title="Play from here">▶</button>
       <button class="lyric-del" data-id="${l.id}">×</button>
     </div>`).join('');
   container.querySelectorAll('input').forEach(inp => {
@@ -724,7 +796,13 @@ function renderLyricEditorByLines(lines, activeIdx) {
       const id = inp.dataset.id; const field = inp.dataset.field;
       const val = Number(inp.value);
       const line = (window.__studioLines__ || []).find(x => x.id === id);
-      if (line) { line[field] = val; Studio.saveLines(); }
+      if (line) { line[field] = val; Studio.saveLines(); Studio.drawPreview(); }
+    });
+  });
+  container.querySelectorAll('.lyric-play').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const line = Studio.lines.find(x => x.id === btn.dataset.id);
+      if (line) { Studio.seek(line.start); Studio.play(); }
     });
   });
   container.querySelectorAll('.lyric-del').forEach(btn => {
@@ -735,22 +813,158 @@ function renderLyricEditorByLines(lines, activeIdx) {
   container.querySelectorAll('.lyric-text-input').forEach(inp => {
     inp.addEventListener('change', (e) => {
       const line = (window.__studioLines__ || []).find(x => x.id === inp.dataset.id);
-      if (line) { line.text = inp.value; Studio.saveLines(); }
+      if (line) { line.text = inp.value; Studio.saveLines(); Studio.drawPreview(); }
     });
   });
 }
 $('#btnAddLine').addEventListener('click', () => {
   Studio.addLine();
 });
-$('#btnRaginaStudio').addEventListener('click', () => {
-  const active = Studio.lines[Studio.activeIdx] || Studio.lines[0];
-  if (!active) { toast('Add a lyric line first'); return; }
-  document.getElementById('ragina-lyric-input').value = active.text;
-  document.getElementById('ragina-enhance-out').textContent = '';
-  RAGina.openLyricsPanel();
-  RAGina.open();
-  // remember which line to apply to
-  window.__raginaTargetLineId__ = active.id;
+/* ---------- Shortwave step 2/3 controls: Look + Text ---------- */
+function readVideoSettings() {
+  return {
+    vizStyle: $('#vizStyle')?.value || 'bars',
+    fx: $('#fxStyle')?.value || 'none',
+    color: $('#vizColor')?.value || '#7c5cff',
+    bgMode: $('#bgMode')?.value || 'blur',
+    font: $('#vidFont')?.value || 'sans',
+    coverSize: Number($('#coverSize')?.value || 100),
+    titleScale: Number($('#titleSize')?.value || 100) / 100,
+    lyricScale: Number($('#lyricSize')?.value || 100) / 100
+  };
+}
+function applyVideoSettings(s) {
+  if (!s) return;
+  const set = (id, v) => { const el = $(id); if (el && v != null) el.value = v; };
+  set('#vizStyle', s.vizStyle); set('#fxStyle', s.fx); set('#vizColor', s.color);
+  set('#bgMode', s.bgMode); set('#vidFont', s.font);
+  set('#coverSize', s.coverSize); set('#titleSize', s.titleScale ? Math.round(s.titleScale * 100) : null);
+  set('#lyricSize', s.lyricScale ? Math.round(s.lyricScale * 100) : null);
+  $('#coverSizeVal').textContent = `${$('#coverSize')?.value || 100}%`;
+  $('#titleSizeVal').textContent = `${$('#titleSize')?.value || 100}%`;
+  $('#lyricSizeVal').textContent = `${$('#lyricSize')?.value || 100}%`;
+  Studio.setSettings(readVideoSettings());
+}
+function syncVideoSettings() {
+  const s = readVideoSettings();
+  Studio.setSettings(s);
+  Studio.videoMeta = { title: $('#vidTitle').value.trim(), artist: $('#vidArtist').value.trim(), handle: $('#vidHandle').value.trim() };
+  Studio.drawPreview();
+  $('#coverSizeVal').textContent = `${$('#coverSize').value}%`;
+  $('#titleSizeVal').textContent = `${$('#titleSize').value}%`;
+  $('#lyricSizeVal').textContent = `${$('#lyricSize').value}%`;
+  const song = songs.find(x => x.id === currentSongId);
+  if (song) updateSong(song.id, { videoSettings: s }).catch(() => {});
+}
+['vizStyle','fxStyle','vizColor','bgMode','vidFont'].forEach(id => $('#' + id)?.addEventListener('change', syncVideoSettings));
+['vidTitle','vidArtist','vidHandle'].forEach(id => $('#' + id)?.addEventListener('input', syncVideoSettings));
+['coverSize','titleSize','lyricSize'].forEach(id => $('#' + id)?.addEventListener('input', syncVideoSettings));
+
+/* Step 1: upload + drag & drop onto the preview (Shortwave-style) */
+$('#btnStudioUpload')?.addEventListener('click', () => $('#mp3FileInput').click());
+const previewWrapEl = $('#previewWrap');
+['dragover','dragenter'].forEach(ev => previewWrapEl?.addEventListener(ev, (e) => { e.preventDefault(); previewWrapEl.classList.add('dragover'); }));
+['dragleave','drop'].forEach(ev => previewWrapEl?.addEventListener(ev, (e) => { e.preventDefault(); previewWrapEl.classList.remove('dragover'); }));
+previewWrapEl?.addEventListener('drop', async (e) => {
+  const file = e.dataTransfer.files && e.dataTransfer.files[0];
+  if (!file) return;
+  if (!file.type.startsWith('audio')) { notify('⚠️ That is not an audio file. Drop an MP3/WAV/M4A/OGG.', 'warn', true); return; }
+  const title = file.name.replace(/\.[^/.]+$/, '');
+  const song = await addSong({ uuid: 'upload_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5), title, author: config.author, status: 'pending', source: 'studio-drop' });
+  await importMp3File(song.id, file);
+  songs = await loadSongs(); renderSongs(); refreshStudioSelect();
+  await openSongInStudio(song.id);
+});
+
+/* Background image (step 2) */
+$('#bgInput')?.addEventListener('change', async (e) => {
+  const file = e.target.files[0]; if (!file) return;
+  const blob = new Blob([await file.arrayBuffer()], { type: file.type });
+  await Studio.setBgBlob(blob);
+  await Exporter.setBg(blob);
+  toast('Background image set');
+});
+
+/* Paste lyrics into the box */
+$('#btnPasteLyrics')?.addEventListener('click', async () => {
+  try {
+    const t = await navigator.clipboard.readText();
+    if (t && t.trim()) { $('#studioLyricsInput').value = t; notify('📋 Pasted from clipboard. Now <b>Auto-sync</b> or <b>RAGina → timed .LRC</b>.', 'success', true); }
+    else notify('⚠️ Clipboard is empty — long-press the box and tap Paste.', 'warn', true);
+  } catch (e) { notify(`⚠️ Browser blocked clipboard read (${escapeHtml(e.message)}). Long-press the lyrics box and tap Paste.`, 'warn', true); }
+});
+
+/* RAGina works INSIDE the lyrics textbox: polish basic text in place */
+$('#btnRaginaStudio').addEventListener('click', async () => {
+  const ta = $('#studioLyricsInput');
+  const src = (ta.value || '').trim() || Studio.lines.map(l => l.text).join('\n');
+  if (!src.trim()) { notify('⚠️ Paste basic lyrics in the box first — RAGina will polish them right here.', 'warn', true); return; }
+  const btn = $('#btnRaginaStudio'); const orig = btn.textContent;
+  btn.disabled = true; btn.textContent = '✨ RAGina polishing…';
+  try {
+    ta.value = await raginaEnhance(src);
+    notify('✨ <b>RAGina polished your lyrics in the box.</b> Next: Auto-sync or 🎵 RAGina → timed .LRC.', 'success', true);
+  } catch (e) {
+    ta.value = cleanLyrics(src).join('\n');
+    notify(`⚠️ RAGina polish unavailable (${escapeHtml(e.message)}) — cleaned locally instead.`, 'warn', true);
+  } finally { btn.disabled = false; btn.textContent = orig; }
+});
+
+/* RAGina transforms basic text into a TIMED .LRC matched to the song length */
+$('#btnMakeLrc')?.addEventListener('click', async () => {
+  const song = songs.find(s => s.id === currentSongId);
+  if (!song) { notify('⚠️ Load a song into Studio first (Inbox → <b>Open in Studio</b>).', 'warn', true); return; }
+  const text = $('#studioLyricsInput').value || song.lyricsRaw || '';
+  if (!text.trim()) { notify('⚠️ Paste basic lyrics first — RAGina will clean them, time them to the song, and download a .LRC.', 'warn', true); return; }
+  const dur = (Studio.duration && isFinite(Studio.duration)) ? Studio.duration : (song.duration || 0);
+  if (!dur) { notify('⚠️ Song length not known yet — press ▶ Play once, then make the .LRC.', 'warn', true); return; }
+  const btn = $('#btnMakeLrc'); const orig = btn.textContent;
+  btn.disabled = true; btn.textContent = '🎵 RAGina making .LRC…';
+  try {
+    const polished = await raginaEnhance(text).catch(() => cleanLyrics(text).join('\n'));
+    const cleaned = cleanLyrics(polished);
+    const lines = autoSpaceLines(cleaned, dur);
+    Studio.setLines(lines);
+    $('#studioLyricsInput').value = cleaned.join('\n');
+    const lrc = toLrc(lines);
+    const pre = $('#lrcPreview'); pre.style.display = 'block'; pre.textContent = lrc;
+    downloadText(`${safeName(song.title || 'lyrics')}.lrc`, lrc);
+    await updateSong(song.id, { lines, lyricsRaw: text }).catch(() => {});
+    notify(`🎵 <b>Timed .LRC ready</b> — ${lines.length} lines synced to ${Math.round(dur)}s. Downloaded + loaded in Studio.`, 'success', true);
+  } catch (e) {
+    notify(`❌ Could not make .LRC: ${escapeHtml(e.message)}`, 'error', true);
+  } finally { btn.disabled = false; btn.textContent = orig; }
+});
+
+/* Tap-timing while playing (Shortwave): tap as each line starts */
+let tapMode = false, tapIdx = 0;
+$('#btnTapMode')?.addEventListener('click', () => {
+  tapMode = !tapMode;
+  $('#btnTapMode').textContent = tapMode ? '🎤 Tap-timing: ON' : '🎤 Tap-timing: OFF';
+  $('#btnTapNow').disabled = !tapMode;
+  if (tapMode) {
+    if (!Studio.lines.length) { notify('⚠️ No lyric lines yet — paste lyrics and Auto-sync first, then tap-time.', 'warn', true); }
+    tapIdx = 0;
+    Studio.seek(0); Studio.play();
+    notify('🎤 <b>Tap-timing ON.</b> Press <b>🎤 Line started!</b> each time a new line begins.', 'info', true);
+  }
+});
+$('#btnTapNow')?.addEventListener('click', () => {
+  if (!tapMode) return;
+  const lines = Studio.lines;
+  if (tapIdx >= lines.length) {
+    tapMode = false;
+    $('#btnTapMode').textContent = '🎤 Tap-timing: OFF';
+    $('#btnTapNow').disabled = true;
+    notify('✅ Tap-timing finished — lines saved.', 'success', true);
+    return;
+  }
+  const t = Studio.audio.currentTime;
+  const line = lines[tapIdx];
+  const prev = tapIdx > 0 ? lines[tapIdx - 1] : null;
+  if (prev) Studio.updateLine(prev.id, { end: t });
+  Studio.updateLine(line.id, { start: t });
+  tapIdx++;
 });
 $('#btnCaptureTime').addEventListener('click', () => {
   // set selected/first line start to playhead
@@ -793,8 +1007,10 @@ $('#coverInput').addEventListener('change', async (e) => {
   const preview = $('#coverPreview');
   preview.src = URL.createObjectURL(file);
   preview.style.display = 'block';
-  await Exporter.setCover(await file.arrayBuffer().then(b => new Blob([b], {type: file.type})));
-  toast('Cover image set');
+  const blob = await file.arrayBuffer().then(b => new Blob([b], {type: file.type}));
+  await Exporter.setCover(blob);
+  await Studio.setCoverBlob(blob);
+  toast('Cover image set — see it in the preview');
 });
 $('#coverDrop').addEventListener('click', () => $('#coverInput').click());
 
@@ -830,10 +1046,14 @@ $('#btnExportRecord').addEventListener('click', async () => {
   };
 
   try {
-    Exporter.currentTitle = $('#ytTitle').value || song.title || 'Untitled';
-    Exporter.currentArtist = config.author;
+    // Step 4 export uses exactly what Studio step 2/3 shows (WYSIWYG)
+    if (!Exporter.coverImg && Studio.coverImg) Exporter.coverImg = Studio.coverImg;
+    if (Studio.bgImg) Exporter.bgImg = Studio.bgImg;
+    Exporter.currentTitle = $('#vidTitle')?.value.trim() || $('#ytTitle').value || song.title || 'Untitled';
+    Exporter.currentArtist = $('#vidArtist')?.value.trim() || config.author;
+    Exporter.currentHandle = $('#vidHandle')?.value.trim() || '';
     Exporter.currentLines = lines;
-    const res = await Exporter.start({ song, lines, aspect, coverBlob: cover, length, fade });
+    const res = await Exporter.start({ song, lines, aspect, coverBlob: cover, length, fade, settings: readVideoSettings() });
     exportBlob = res.blob;
     exportName = `${safeName(song.title || 'song')}_${aspect}.webm`;
     buildYoutubeMetadata(song, lines);
@@ -900,9 +1120,12 @@ window.addEventListener('DOMContentLoaded', async () => {
     Studio.init({
       audioEl: studioAudio,
       canvas: $('#stage'),
+      waveCanvas: $('#waveCanvas'),
       playhead: $('#playhead'),
       timechip: $('#timeChip')
     });
+    Studio.setAspect(studioAspect);
+    applyVideoSettings({});
   } catch (e) { console.error('Studio init failed', e); }
   RAGina.init({
     onEnhance: async (text) => {
