@@ -1,0 +1,28 @@
+{
+  "name": "Muzilyrical — Audio Video Lyrical Studio",
+  "short_name": "Muzilyrical",
+  "description": "Paste Suno links, download MP3s, convert lyrics to LRC/SRT/TXT, and export lyrical videos for YouTube, Shorts and Instagram.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0b0c10",
+  "theme_color": "#7c5cff",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "assets/muzilyrical-logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "assets/muzilyrical-logo.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "assets/muzilyrical-logo.svg",
+      "sizes": "192x192",
+      "type": "image/svg+xml"
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="g" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#7c5cff"/>
+      <stop offset="100%" stop-color="#4f46e5"/>
+    </linearGradient>
+    <filter id="glo" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="14" result="blur"/>
+      <feComposite in="SourceGraphic" in2="blur" operator="over"/>
+    </filter>
+  </defs>
+  <rect width="512" height="512" rx="120" fill="#0b0c10"/>
+  <circle cx="256" cy="256" r="170" fill="url(#g)" filter="url(#glo)"/>
+  <path d="M216 176l100 112-100 112z" fill="#fff"/>
+  <circle cx="216" cy="176" r="34" fill="#fff"/>
+  <circle cx="216" cy="288" r="34" fill="#fff"/>
+  <circle cx="216" cy="400" r="34" fill="#fff"/>
+</svg>

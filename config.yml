@@ -1,0 +1,32 @@
+# Muzilyrical configuration
+# Edit Author / Label to name your download folders and video metadata.
+# Downloaded songs are organized as:
+#   Library/{author} — {label}/{song title}/{song.mp3, lyrics.lrc, lyrics.srt, lyrics.txt, cover.jpg}
+
+app:
+  name: Muzilyrical
+  version: "1.1.0"
+
+# Music label name added to every download (set by you)
+label: "Independent"
+
+# Author / artist name used for folder names and YouTube metadata
+author: "Artist Name"
+
+# Virtual library root inside IndexedDB
+libraryFolder: "Music Library"
+
+# Default export aspect ratio: 16:9 | 9:16 | 1:1
+defaultAspect: "9:16"
+
+# Default export length: full | 15 | 30 | 60 (seconds)
+defaultExportLength: "full"
+
+# Fade in/out seconds at the start/end of exported videos
+fadeSeconds: 1
+
+# AI enhancement via RAGina (Pro)
+ragina:
+  enabled: true
+  baseUrl: "https://suryasticsai.github.io/RAGina/"
+  mode: "pro"

@@ -37,6 +37,7 @@ body {
 }
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.15rem; letter-spacing: -0.4px; }
 .brand .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+.brand-logo { width: 28px; height: 28px; border-radius: 6px; }
 .tagline { font-size: 0.8rem; color: var(--text-muted); margin-left: 6px; }
 
 /* ---------- Tabs ---------- */
@@ -165,3 +166,65 @@ hr { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
 .badge { display: inline-block; font-size: 0.72rem; padding: 2px 7px; border-radius: 6px; border: 1px solid var(--border); color: var(--text-muted); margin-left: 6px; }
 
 @media (max-width: 560px) { .row, .row-3 { grid-template-columns: 1fr; } .song-card { grid-template-columns: 1fr; gap: 8px; } .song-actions { grid-column: 2; justify-content: start; } }
+
+/* ---------- Footer ---------- */
+.app-footer {
+  border-top: 1px solid var(--border);
+  margin-top: 40px;
+  padding: 26px 16px 40px;
+}
+.footer-inner { max-width: 1000px; margin: 0 auto; }
+.footer-top { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }
+.footer-logo { width: 40px; height: 40px; border-radius: 8px; }
+.footer-maker { display: flex; flex-direction: column; gap: 4px; }
+.footer-name { font-weight: 800; font-size: 1.1rem; color: var(--text); letter-spacing: -0.2px; }
+.footer-title { font-size: 0.88rem; color: var(--text-muted); }
+.footer-about { color: var(--text-muted); font-size: 0.88rem; line-height: 1.6; max-width: 700px; margin-bottom: 16px; }
+.footer-about em { color: #fbbf24; font-style: normal; }
+.footer-links { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 20px; }
+.footer-link {
+  display: inline-flex; align-items: center; gap: 8px;
+  font-size: 0.85rem; color: var(--accent); text-decoration: none;
+  border: 1px solid var(--border); border-radius: 8px; padding: 6px 12px;
+  transition: background .2s, border-color .2s;
+}
+.footer-link:hover { background: #161822; border-color: var(--accent); }
+.footer-divider { border: none; border-top: 1px solid var(--border); margin: 18px 0; }
+.footer-bottom { font-size: 0.8rem; color: var(--text-muted); text-align: center; }
+.footer-bottom a { color: var(--accent); text-decoration: none; }
+
+@media (max-width: 560px) {
+  .footer-top { flex-direction: column; align-items: flex-start; gap: 10px; text-align: left; }
+  .footer-links { flex-direction: column; }
+}
+
+/* ---------- RAGina AI widget ---------- */
+#ragina-fab {
+  position: fixed; right: 20px; bottom: 20px; z-index: 1000;
+  width: 56px; height: 56px; border-radius: 50%; background: var(--accent);
+  color: #fff; border: none; box-shadow: 0 8px 24px rgba(79,70,229,0.45);
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  cursor: pointer; font-size: 1.5rem; transition: transform .2s, background .2s;
+}
+#ragina-fab:hover { background: var(--accent-hover); transform: scale(1.08); }
+#ragina-fab .fab-label { display: none; font-size: 0.72rem; white-space: nowrap; color: #fff; font-weight: 700; }
+#ragina-fab.fab-open { width: 120px; justify-content: flex-start; padding-left: 10px; }
+#ragina-fab.fab-open .fab-label { display: block; }
+
+#ragina-modal { display: none; position: fixed; inset: 0; z-index: 1050; align-items: center; justify-content: center; }
+.ragina-backdrop { position: absolute; inset: 0; background: rgba(0,0,0,0.7); backdrop-filter: blur(4px); }
+.ragina-dialog { position: relative; width: min(92vw, 470px); height: min(88vh, 620px); background: var(--surface-2);
+  border: 1px solid var(--border); border-radius: 14px; display: flex; flex-direction: column; overflow: hidden; box-shadow: var(--shadow); }
+.ragina-header { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px;
+  border-bottom: 1px solid var(--border); background: var(--surface); }
+.ragina-header strong { color: var(--accent); font-size: 0.95rem; }
+.ragina-header button { background: transparent; border: none; color: var(--text-muted); font-size: 1.25rem; cursor: pointer; }
+.ragina-header button:hover { color: var(--text); }
+.ragina-body { flex: 1; overflow-y: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.ragina-actions .btn { flex: 1; }
+#ragina-enhance-out { max-height: 140px; overflow-y: auto; }
+
+@media (max-width: 560px) {
+  #ragina-fab { right: 12px; bottom: 12px; width: 50px; height: 50px; font-size: 1.3rem; }
+  #ragina-fab.fab-open { width: 110px; }
+}

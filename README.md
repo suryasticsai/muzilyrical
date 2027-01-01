@@ -1,75 +1,91 @@
-# Muzilyrical
+<p align="center">
+  <a href="https://github.com/suryasticsai/muzilyrical-v0">
+    <img src="https://raw.githubusercontent.com/suryasticsai/muzilyrical-v0/main/assets/muzilyrical-logo.svg" alt="Muzilyrical logo" width="96"/>
+  </a>
+</p>
 
-**Audio Video Lyrical Studio** — paste Suno AI song links, download MP3s, clean lyrics into LRC/SRT/TXT, then build and export a vertical/horizontal lyrical video ready for YouTube Studio, Instagram, Facebook and YouTube Shorts — 100% client-side, nothing leaves your device.
+<h1 align="center">Muzilyrical — Audio Video Lyrical Studio</h1>
 
-> This repo started from [suryasticsai/muzilyrical](https://github.com/suryasticsai/muzilyrical) (an empty Apache-2.0 starter) and was rebuilt from scratch in English with the features below.
+<p align="center">
+  Turn Suno AI songs into MP3s, clean LRC/SRT/TXT lyrics, and export vertical lyrical videos for YouTube, Shorts, Instagram Reels &amp; Facebook — 100% in your browser.
+</p>
 
-## What it does (Phase 1)
+<p align="center">
+  <a href="https://suryasticsai.github.io/muzilyrical-v0/"><strong>🚀 Live Demo</strong></a> ·
+  <a href="#-how-it-helps-creators">How it helps creators</a> ·
+  <a href="https://github.com/suryasticsai/muzilyrical-v0/stargazers"><img src="https://img.shields.io/github/stars/suryasticsai/muzilyrical-v0?style=social" alt="Stars"/></a>
+</p>
 
-1. **Inbox — paste Suno links**  
-   Paste one or many `suno.com/song/…` links (or raw song UUIDs) into the **Paste** box. Each link is parsed into a song entry with its Suno ID.
+---
 
-2. **Music Label & Author (config.yml)**  
-   `config.yml` holds your **Author name** and **Music Label**. Downloads are organized into virtual folders:  
-   `Library/{Author} — {Label}/{Song Title}/` with `song.mp3`, `lyrics.lrc`, `lyrics.srt`, `lyrics.txt` and `cover.jpg`.
+<p align="center">
+  <img src="https://img.shields.io/badge/built_with-HTML%2FJS-black?style=for-the-badge"/>
+  <img src="https://img.shields.io/badge/deployed-GitHub%20Pages-blue?style=for-the-badge"/>
+  <img src="https://img.shields.io/badge/PWA-ready-purple?style=for-the-badge"/>
+  <img src="https://img.shields.io/badge/license-Apache%202.0-green?style=for-the-badge"/>
+  <img src="https://img.shields.io/badge/AI-RAGina%20Pro-indigo?style=for-the-badge"/>
+  <img src="https://img.shields.io/badge/No%20Backend-100%25%20client--side-orange?style=for-the-badge"/>
+</p>
 
-3. **Download MP3**  
-   Tries to fetch each song from Suno's CDN (`https://cdn1.suno.ai/{songId}.mp3`, same pattern used by the open-source [SUNO-Capture](https://github.com/lipeng0820/SUNO-Capture) extension).  
-   ⚠️ Browser security (CORS) blocks direct fetches from `cdn1.suno.ai` in a normal web page. If direct download fails, use the **SUNO-Capture Chrome extension** to save the MP3, then drag it into the song entry — the rest of the pipeline works the same.
+---
 
-4. **Lyrics → LRC / SRT / TXT**  
-   Paste raw lyrics (with `[Verse]`, `[Chorus]` headers and blank lines — they are stripped automatically). Convert and download as:
-   - `.lrc` — synced lyrics (time-stamped)
-   - `.srt` — subtitle format for video players / YouTube
-   - `.txt` — plain text
+<h2 align="center">✨ What it does</h2>
 
-5. **Studio — lyrics-to-video editor**  
-   Load a song, see its waveform, paste/clean lyrics, and adjust when each line appears by dragging timeline markers (like the Japanese "ショート動画つくる君 / Shortwave" app, rebuilt in English). Pick an aspect ratio:
-   - **16:9** — YouTube standard
-   - **9:16** — YouTube Shorts, Instagram Reels, Facebook Stories, TikTok
-   - **1:1** — Instagram feed
+Muzilyrical is a creator-first lyrical studio. Paste your Suno AI song links, grab the MP3s, clean the lyrics into LRC/SRT/TXT, time them to the music, design album art, and export a real video ready for YouTube Studio — all without leaving your browser, and without a backend.
 
-6. **Album art prompt generator**  
-   Fill in mood/genre/artist-style fields and get a ready-to-copy image-generation prompt (Midjourney / DALL·E / Stable Diffusion), plus upload your own cover image.
+### ⚡ Phase 1 — in one flow
 
-7. **Export + YouTube Studio kit**  
-   Record the studio preview as a real MP4/WebM video at your chosen aspect ratio, then copy a ready-to-paste **Title, Description and Tags** block for YouTube Studio.
+1. **Paste Suno links** — one or many `suno.com/song/…` URLs (or bare UUIDs). Each becomes a song entry in your library.
+2. **MP3 download** — auto-fetches from Suno's CDN; if CORS blocks it, import the file you grabbed with the SUNO-Capture extension and the rest of the pipeline works the same.
+3. **Auto lyrics** — pulls lyrics from the Suno link itself, then cleans `[Verse]`, `[Chorus]` headers and blank lines into LRC / SRT / TXT.
+4. **RAGina AI** — polish lyrics and build YouTube title/description/tag kits with [RAGina Pro](https://suryasticsai.github.io/RAGina/), your in-browser AI companion (no API keys, no signup).
+5. **Studio** — waveform playback, drag-adjust when each lyric line appears, pick 16:9 / 9:16 / 1:1, generate an album-art prompt, upload cover art.
+6. **Export** — record a real video at your aspect ratio + length, then copy a ready-to-paste YouTube Studio title, description and tags.
 
-## Tech & limitations
+<h2 align="center">🎯 How it helps creators</h2>
 
-- **Static site / GitHub Pages** — no backend, no server, no uploads. Everything runs in your browser (IndexedDB library, Web Audio API, MediaRecorder).
-- **MP3 download from Suno** is extension/ CORS dependent; see step 3.
-- **AI lyric cleanup** is a built-in rule-based cleaner (strips section headers, blank lines, timestamps). Connect your own LLM API in `js/lyrics.js` if you want AI rewriting.
-- Video export is real-time capture: a 30-second clip takes ~30 seconds to record.
+Composers and lyricists go from Suno link → MP3 → timed lyrics → album art → exported video + YouTube metadata in minutes, not hours. Everything runs client-side: your audio and lyrics never leave your device.
 
-## Deploy to GitHub Pages
+<h2 align="center">🛠️ Quick start</h2>
 
 ```bash
-git push origin main
+git clone https://github.com/suryasticsai/muzilyrical-v0.git
+cd muzilyrical-v0
+# open index.html, or deploy to GitHub Pages
 ```
 
-Then in the repository: **Settings → Pages → Build and deployment → Source: Deploy from a branch → `main` / `(root)`**.  
-The site is live at `https://<user>.github.io/muzilyrical/`.
+1. Push to `main` and enable **Settings → Pages → Deploy from branch: `main` / `(root)`**.
+2. Visit your `github.io` URL, paste Suno links, and start creating.
 
-Alternatively use the included workflow (`.github/workflows/pages.yml`).
+<h2 align="center">🙌 Credits & inspiration</h2>
 
-## Files
+Built on ideas from:
+- [Shortwave / ショート動画つくる君](https://kazuyatahara.github.io/shortwave/) — local lyrics-to-short-video studio
+- [SUNO-Capture](https://github.com/lipeng0820/SUNO-Capture) — Suno song capture pattern
+- [RAGina](https://suryasticsai.github.io/RAGina/) — in-browser AI companion (lyric & metadata enhancement)
 
-| File | Purpose |
-|------|---------|
-| `index.html` | App shell (Inbox / Studio / Export tabs) |
-| `css/style.css` | Styles |
-| `js/app.js` | App router + shared state |
-| `js/links.js` | Paste + Suno link parsing |
-| `js/config.js` | `config.yml` load/save (author, label, folders) |
-| `js/download.js` | Suno CDN MP3 fetch + manual import |
-| `js/lyrics.js` | Lyrics cleaner + LRC/SRT/TXT export |
-| `js/studio.js` | Waveform, lyrics timing editor, aspect ratios |
-| `js/export.js` | Canvas video recording + YouTube metadata |
-| `js/albumart.js` | Album-art prompt generator |
-| `config.yml.example` | Copy to `config.yml` and fill in Author / Label |
-| `library/` | (virtual) downloaded songs live in IndexedDB, shown here |
+Original scaffold: [suryasticsai/muzilyrical](https://github.com/suryasticsai/muzilyrical) (Apache-2.0 starter).
 
-## License
+<h2 align="center">👤 Maker</h2>
 
-Apache License 2.0 — see `LICENSE`.
+<p align="center">
+  <b>Sai Varakala ☀️</b> · <b>@suryasticsai</b><br>
+  Techno Agilist &amp; Dev Engineer · Strategic Consultant · Tata Consultancy Services<br>
+  6+ years experience · SAFe Scrum Master
+</p>
+
+<p align="center">
+  <a href="https://github.com/suryasticsai">GitHub</a> ·
+  <a href="https://www.linkedin.com/in/suryasticsai">LinkedIn</a> ·
+  <a href="https://www.instagram.com/suryasticsai">Instagram</a> ·
+  <a href="mailto:suryasticsai@gmail.com">Gmail</a> ·
+  <a href="https://huggingface.co/suryasticsai">Huggingface</a> ·
+  <a href="https://medium.com/@suryasticsai">Medium</a>
+</p>
+
+---
+
+<p align="center">
+  ⭐ <b>Star this repo</b> if it helps your creative flow · Happy New Year 2027 ☀️<br>
+  Made with ❤️ by <a href="https://github.com/suryasticsai">Sai Varakala (@suryasticsai)</a>
+</p>

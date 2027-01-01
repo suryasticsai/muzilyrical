@@ -6,13 +6,30 @@
 <title>Muzilyrical — Audio Video Lyrical Studio</title>
 <meta name="description" content="Paste Suno links, download MP3s, convert lyrics to LRC/SRT/TXT, and export lyrical videos for YouTube, Shorts and Instagram.">
 <link rel="stylesheet" href="css/style.css">
+
+<!-- PWA / favicon -->
+<link rel="icon" type="image/png" sizes="32x32" href="assets/muzilyrical-logo.png">
+<link rel="icon" type="image/png" sizes="16x16" href="assets/muzilyrical-logo.png">
+<link rel="apple-touch-icon" href="assets/muzilyrical-logo.png">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0b0c10">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Muzilyrical">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+
+<script>
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').then(() => console.log('PWA SW ready'));
+  }
+</script>
 </head>
 <body>
 
 <header class="app-header">
   <div class="header-inner">
     <div class="brand">
-      <div class="dot"></div>
+      <img class="brand-logo" src="assets/muzilyrical-logo.svg" alt="Muzilyrical logo">
       <span>Muzilyrical</span>
       <span class="tagline">· Audio Video Lyrical Studio</span>
     </div>
@@ -107,7 +124,10 @@
         <div class="lyrics-editor">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
             <span class="section-title">Lyrics timing</span>
-            <button class="btn small" id="btnAddLine">+ Add line</button>
+            <div style="display:flex;gap:6px">
+              <button class="btn small" id="btnAddLine">+ Add line</button>
+              <button class="btn small" id="btnRaginaStudio">✨ RAGina enhance</button>
+            </div>
           </div>
           <div id="lyricLines"></div>
           <p class="small hint">Paste lyrics first in Inbox, then drag-adjust when each line appears while the song plays.</p>
@@ -194,7 +214,67 @@
   </section>
 </main>
 
+<footer class="app-footer">
+  <div class="footer-inner">
+    <div class="footer-top">
+      <img class="footer-logo" src="assets/muzilyrical-logo.svg" alt="Muzilyrical logo">
+      <div class="footer-maker">
+        <div class="footer-name">Sai Varakala ☀️</div>
+        <div class="footer-title">Techno Agilist &amp; Dev Engineer · Strategic Consultant · Tata Consultancy Services</div>
+      </div>
+    </div>
+    <p class="footer-about">
+      Maker of <em>Muzilyrical</em> — an Audio Video Lyrical Studio for composers and lyricists.<br>
+      6+ years of experience at Tata Consultancy Services. SAFe Scrum Master &amp; Techno Agilist.<br>
+      <strong>Star me on GitHub:</strong> <a href="https://github.com/suryasticsai" target="_blank" rel="noopener">@suryasticsai</a>
+    </p>
+    <div class="footer-links">
+      <a class="footer-link" href="https://github.com/suryasticsai" target="_blank" rel="noopener">GitHub</a>
+      <a class="footer-link" href="https://www.linkedin.com/in/suryasticsai" target="_blank" rel="noopener">LinkedIn</a>
+      <a class="footer-link" href="https://www.instagram.com/suryasticsai" target="_blank" rel="noopener">Instagram</a>
+      <a class="footer-link" href="mailto:suryasticsai@gmail.com">Gmail</a>
+      <a class="footer-link" href="https://huggingface.co/suryasticsai" target="_blank" rel="noopener">Huggingface</a>
+      <a class="footer-link" href="https://medium.com/@suryasticsai" target="_blank" rel="noopener">Medium</a>
+    </div>
+    <hr class="footer-divider">
+    <div class="footer-bottom">
+      Built from <a href="https://github.com/suryasticsai/muzilyrical" target="_blank" rel="noopener">suryasticsai/muzilyrical</a> · Apache-2.0 · Contact: <a href="mailto:suryasticsai@gmail.com">suryasticsai@gmail.com</a>
+    </div>
+  </div>
+</footer>
+
 <div class="toast" id="toast"></div>
+
+<!-- RAGina AI chatbot widget -->
+<button id="ragina-fab" title="Ask RAGina AI"><span style="font-size:1.4rem">✨</span><span class="fab-label">RAGina</span></button>
+<div id="ragina-modal" style="display:none">
+  <div class="ragina-backdrop" id="ragina-backdrop"></div>
+  <div class="ragina-dialog">
+    <div class="ragina-header">
+      <strong>RAGina — AI Companion</strong>
+      <button id="ragina-close">✕</button>
+    </div>
+    <div class="ragina-body">
+      <p class="small hint">RAGina is your in-browser AI companion. She helps you polish lyrics, write YouTube descriptions, and answer Muzilyrical questions — no API keys, no signup.</p>
+      <div class="ragina-actions" style="display:flex;gap:8px;margin-top:10px">
+        <button class="btn primary" id="ragina-open-tab">Open RAGina in new tab</button>
+        <button class="btn" id="ragina-load-iframe">Load in-app</button>
+      </div>
+      <div id="ragina-iframe-wrap" style="display:none;margin-top:10px;border:1px solid var(--border);border-radius:8px;overflow:hidden;height:340px;background:#000">
+        <iframe id="ragina-frame" src="" style="width:100%;height:100%;border:0" sandbox="allow-same-origin allow-scripts allow-popups"></iframe>
+      </div>
+      <div class="ragina-lyrics" style="margin-top:12px;padding:10px;background:var(--surface-2);border:1px solid var(--border);border-radius:8px;display:none">
+        <div class="small hint">Paste lyrics to enhance with RAGina</div>
+        <textarea id="ragina-lyric-input" rows="3" placeholder="Paste raw lyrics here…"></textarea>
+        <div class="ctrl-row" style="margin-top:6px">
+          <button class="btn small" id="ragina-enhance">✨ Enhance lyrics</button>
+          <button class="btn small" id="ragina-enhance-youtube">📺 YouTube kit</button>
+        </div>
+        <div id="ragina-enhance-out" style="margin-top:8px;font-size:0.82rem;color:var(--text-muted);white-space:pre-wrap"></div>
+      </div>
+    </div>
+  </div>
+</div>
 
 <script type="module">
 import { loadConfig, saveConfig, songFolder, addSong, updateSong, loadSongs, removeSong, db } from './js/config.js';
@@ -204,6 +284,7 @@ import { cleanLyrics, toLrc, toSrt, toTxt, downloadText, autoSpaceLines } from '
 import { Studio } from './js/studio.js';
 import { Exporter } from './js/export.js';
 import { generatePrompt, randomPrompt, downloadPrompt } from './js/albumart.js';
+import { RAGina } from './js/ragina.js';
 
 const $ = s => document.querySelector(s);
 const toastEl = $('#toast');
@@ -253,7 +334,11 @@ function songCardHtml(s) {
         <button class="btn small" data-fmt="srt" data-id="${s.id}" class="btn-fmt">.srt</button>
         <button class="btn small" data-fmt="txt" data-id="${s.id}" class="btn-fmt">.txt</button>
       </div>
-      <textarea id="lyricText-${s.id}" rows="4" class="song-lyric-text" placeholder="Paste raw lyrics here…"></textarea>
+      <textarea id="lyricText-${s.id}" rows="4" class="song-lyric-text" placeholder="Paste raw lyrics here…">${s.lyricsRaw ? escapeHtml(s.lyricsRaw) : ''}</textarea>
+      ${s.lyricsRaw ? `<div style="margin-top:6px;display:flex;gap:6px">
+        <button class="btn small btn-ragina" data-id="${s.id}">✨ Enhance with RAGina</button>
+        <span class="small" style="color:var(--text-muted)">Auto-fetched from ${escapeHtml(s.lyricsSource || 'Suno')}</span>
+      </div>` : ''}
     </div>`;
 }
 function bindSongCards() {
@@ -289,6 +374,12 @@ function bindSongCards() {
         downloadText(`${safeName(s.title || s.uuid)}.${fmt}`, blobMap[fmt]);
         toast(`Downloaded .${fmt}`);
       });
+    });
+    root.querySelector(`.btn-ragina[data-id="${s.id}"]`)?.addEventListener('click', () => {
+      const ta = $(`#lyricText-${s.id}`);
+      document.getElementById('ragina-lyric-input').value = ta.value;
+      RAGina.openLyricsPanel();
+      RAGina.open();
     });
   });
 }
@@ -423,6 +514,16 @@ function renderLyricEditorByLines(lines, activeIdx) {
 }
 $('#btnAddLine').addEventListener('click', () => {
   Studio.addLine();
+});
+$('#btnRaginaStudio').addEventListener('click', () => {
+  const active = Studio.lines[Studio.activeIdx] || Studio.lines[0];
+  if (!active) { toast('Add a lyric line first'); return; }
+  document.getElementById('ragina-lyric-input').value = active.text;
+  document.getElementById('ragina-enhance-out').textContent = '';
+  RAGina.openLyricsPanel();
+  RAGina.open();
+  // remember which line to apply to
+  window.__raginaTargetLineId__ = active.id;
 });
 $('#btnCaptureTime').addEventListener('click', () => {
   // set selected/first line start to playhead
@@ -570,6 +671,13 @@ window.addEventListener('DOMContentLoaded', async () => {
     canvas: $('#stage'),
     playhead: $('#playhead'),
     timechip: $('#timeChip')
+  });
+  RAGina.init({
+    onEnhance: async (text) => {
+      // Try RAGina AI enhancement via lyrics.js (falls back to local cleanup)
+      const { raginaEnhance } = await import('./js/lyrics.js');
+      return raginaEnhance(text, { mode: 'pro' });
+    }
   });
 });
 

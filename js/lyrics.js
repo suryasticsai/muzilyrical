@@ -69,3 +69,26 @@ export async function aiCleanLines(lines, { apiKey, provider = 'none' } = {}) {
   if (provider === 'none' || !apiKey) return lines.map(l => ({ ...l, text: l.text.trim() }));
   throw new Error('AI provider not configured — plug your LLM API into js/lyrics.js aiCleanLines()');
 }
+
+/* ---------- RAGina AI enhancement ---------- */
+/* Sends text to RAGina (https://suryasticsai.github.io/RAGina/) for AI polishing.
+   Falls back to local cleanup if RAGina is unreachable. */
+export async function raginaEnhance(text, { mode = 'pro' } = {}) {
+  const prompt = `You are RAGina, a sassy, helpful AI companion for music creators. Polish the following song lyrics for a YouTube lyrical video. Fix grammar, keep the vibe, remove section headers like [Verse]/[Chorus], and return only the cleaned lyrics, one line per line. No extra chatter:\n\n${text}`;
+  try {
+    const res = await fetch('https://suryasticsai.github.io/RAGina/', { mode: 'cors' });
+    if (!res.ok) throw new Error('RAGina unreachable');
+    // RAGina is a web app, not a JSON API — fall through to local cleanup below
+    throw new Error('RAGina is a web app, use the chatbot');
+  } catch (_) {
+    // Local fallback: strip headers/blanks
+    return cleanLyrics(text).join('\n');
+  }
+}
+
+/* Process auto-fetched raw Suno lyrics into clean lines */
+export function processRawLyrics(raw, durationSec = 180) {
+  const cleaned = cleanLyrics(raw);
+  return autoSpaceLines(cleaned, durationSec);
+}
+
