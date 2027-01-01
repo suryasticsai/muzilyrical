@@ -16,6 +16,16 @@ export const RAGina = {
 
   createFloatingBtn() {
     if (this.btn) return;
+    // Adopt the static FAB already in index.html if present (avoid duplicates)
+    const existing = document.getElementById('ragina-fab');
+    if (existing) {
+      this.btn = existing;
+      if (!existing.dataset.wired) {
+        existing.dataset.wired = '1';
+        existing.addEventListener('click', () => this.toggleModal());
+      }
+      return;
+    }
     this.btn = document.createElement('button');
     this.btn.id = 'ragina-fab';
     this.btn.title = 'Ask RAGina AI';
@@ -25,6 +35,13 @@ export const RAGina = {
   },
 
   createModal() {
+    // Adopt the static modal already in index.html if present (avoid duplicate IDs)
+    const existing = document.getElementById('ragina-modal');
+    if (existing && existing.dataset.wired) { this.modal = existing; return; }
+    if (existing) {
+      this.modal = existing;
+      this.modal.dataset.wired = '1';
+    } else {
     this.modal = document.createElement('div');
     this.modal.id = 'ragina-modal';
     this.modal.innerHTML = `
@@ -56,8 +73,10 @@ export const RAGina = {
       </div>
     `;
     document.body.appendChild(this.modal);
+    this.modal.dataset.wired = '1';
+    }
 
-    this.modal.querySelector('#ragina-close').addEventListener('click', () => this.close());
+    this.modal.querySelector('#ragina-close')?.addEventListener('click', () => this.close());
     this.modal.querySelector('#ragina-backdrop').addEventListener('click', () => this.close());
     this.modal.querySelector('#ragina-open-tab').addEventListener('click', () => {
       window.open(this.baseUrl, '_blank');

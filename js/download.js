@@ -101,6 +101,22 @@ export async function fetchSunoSong(uuid, onProgress, signal) {
 
 function safeTitle(t) { return String(t).replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'untitled'; }
 
+/* Probe audio duration in seconds (via HTMLAudio metadata — cheap, no full decode). */
+export async function probeDuration(blob) {
+  return new Promise((resolve) => {
+    try {
+      const url = URL.createObjectURL(blob);
+      const a = new Audio();
+      a.preload = 'metadata';
+      const done = (v) => { URL.revokeObjectURL(url); resolve(v); };
+      const timer = setTimeout(() => done(0), 8000);
+      a.onloadedmetadata = () => { clearTimeout(timer); done(isFinite(a.duration) ? a.duration : 0); };
+      a.onerror = () => { clearTimeout(timer); done(0); };
+      a.src = url;
+    } catch (_) { resolve(0); }
+  });
+}
+
 /* Save fetched song to library with visible progress. */
 export async function downloadSong(song, onProgress) {
   await updateSong(song.id, { status: 'downloading', progress: 0, error: null });
@@ -125,6 +141,7 @@ export async function downloadSong(song, onProgress) {
       coverUrl: result.coverUrl,
       fetchedAt: result.fetchedAt,
       downloadedAt: Date.now(),
+      duration: await probeDuration(result.blob).catch(() => 0),
     };
     await updateSong(song.id, patch);
     toast(`✅ Saved "${patch.title}" to library`, 'success');
@@ -151,6 +168,7 @@ export async function importMp3File(songId, file) {
     mp3Blob: blob,
     mp3Name: name,
     importedAt: Date.now(),
+    duration: await probeDuration(blob).catch(() => 0),
   });
   toast(`✅ Imported "${name}"`, 'success');
   notify(`✅ <b>${escapeHtml(name)}</b> imported into library`, 'success', true);

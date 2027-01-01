@@ -159,8 +159,10 @@
               <button class="btn small" id="btnRaginaStudio">✨ RAGina enhance</button>
             </div>
           </div>
+          <textarea id="studioLyricsInput" rows="3" placeholder="Paste lyrics here… then Auto-sync spreads them across the full song length" style="margin-bottom:8px"></textarea>
+          <button class="btn small primary full" id="btnStudioAutoSync">✨ Auto-sync lyrics to song length</button>
           <div id="lyricLines"></div>
-          <p class="small hint">Paste lyrics first in Inbox, then drag-adjust when each line appears while the song plays.</p>
+          <p class="small hint">Auto-sync spreads each line evenly over the song’s real duration. Then tap a line’s time or play &amp; capture to fine-tune. RAGina can polish the words.</p>
         </div>
 
         <div style="border-top:1px solid var(--border); padding-top:10px">
@@ -378,13 +380,13 @@ function songCardHtml(s) {
       <div class="song-cover-wrap song-id" title="Click to toggle lyrics">${cover}</div>
       <div class="song-meta song-id" title="Click to toggle lyrics" style="cursor:pointer">
         <div style="font-weight:700">${escapeHtml(s.title || 'Untitled')}</div>
-        <div class="muted">${escapeHtml(s.author || config.author)} — ${escapeHtml(config.label)} · ${songFolder(s, config)}</div>
+        <div class="muted">${escapeHtml(s.author || config.author || 'Artist')} — ${escapeHtml(config.label || 'Independent')} · ${songFolder(s, config)}</div>
         ${prog}
       </div>
       <div class="song-actions">
         <span class="status ${statusCls}">${statusTxt}</span>
         ${actions}
-        ${hasAudio ? `<button class="btn small btn-save" data-id="${s.id}">💾 Save audio…</button>` : ''}
+        ${hasAudio ? `<button class="btn small primary btn-open-studio" data-id="${s.id}">▶ Open in Studio</button><button class="btn small btn-save" data-id="${s.id}">💾 Save audio…</button>` : ''}
       </div>
     </div>
     <div class="song-lyrics" id="lyrics-${s.id}" style="display:none;margin-top:10px;padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--surface-2)">
@@ -411,6 +413,10 @@ function bindSongCards() {
     root.querySelector('.btn-download')?.addEventListener('click', () => handleDownload(s));
     root.querySelector('.btn-import')?.addEventListener('click', () => handleImport(s));
     root.querySelector('.btn-save')?.addEventListener('click', () => saveAudioToDownloads(s));
+    root.querySelector('.btn-open-studio')?.addEventListener('click', () => openSongInStudio(s.id));
+    root.querySelector(`#lyricText-${s.id}`)?.addEventListener('change', (e) => {
+      updateSong(s.id, { lyricsRaw: e.target.value }).catch(() => {});
+    });
     root.querySelectorAll('.song-id').forEach(el => el.addEventListener('click', () => {
       lyricBox.style.display = lyricBox.style.display === 'none' ? 'block' : 'none';
     }));
@@ -484,6 +490,8 @@ async function handleImport(song) {
     const idx = songs.findIndex(s => s.id === song.id);
     if (idx !== -1) songs[idx] = updated;
     renderSongs();
+    refreshStudioSelect();
+    notify(`✅ <b>${escapeHtml(file.name)}</b> ready — tap <b>▶ Open in Studio</b>.`, 'success', true);
   };
   input.click();
 }
@@ -547,11 +555,6 @@ fadeSeconds: ${config.fadeSeconds}`.trim();
     setTimeout(() => $('#configStatus').textContent = '✅ config.yml auto-created and saved to your browser', 2000);
   });
 }
-$('#btnLoadExample').addEventListener('click', async () => {
-  const t = await fetch('config.yml.example').then(r => r.text());
-  $('#configYml').value = t;
-  $('#configYml').dispatchEvent(new Event('input'));
-});
 
 /* ---------- parse links ---------- */
 $('#btnParseLinks').addEventListener('click', async () => {
@@ -636,20 +639,65 @@ $('#studioSong').addEventListener('change', () => {
   updateStudioDownloadLink(song);
 });
 
-$('#btnLoadStudioSong').addEventListener('click', async () => {
-  const sel = $('#studioSong');
-  const id = sel.value;
-  if (!id) { notify('⚠️ Select a downloaded song first (add one in the <b>Inbox</b> tab).', 'warn', true); return; }
-  const song = songs.find(s => s.id === id);
-  currentSongId = id;
-  try {
-    await Studio.loadSong(song);
-    renderLyricEditor(song);
-    updateStudioDownloadLink(song);
-    toast('Song loaded in studio');
-  } catch (e) {
-    notify(`❌ Failed to load song in Studio: ${escapeHtml(e.message)}`, 'error', true);
+async function loadSongIntoStudio(song) {
+  currentSongId = song.id;
+  const sel = $('#studioSong'); if (sel) sel.value = song.id;
+  await Studio.loadSong(song);
+  // Real duration from the loaded audio (wait briefly for metadata; fallback to probed duration)
+  if (!Studio.duration || !isFinite(Studio.duration)) {
+    await new Promise((res) => {
+      const t = setTimeout(res, 3000);
+      Studio.audio.addEventListener('loadedmetadata', () => { clearTimeout(t); res(); }, { once: true });
+    });
   }
+  const dur = (Studio.duration && isFinite(Studio.duration)) ? Studio.duration : (song.duration || 0);
+  if (dur && !song.duration) { song.duration = dur; updateSong(song.id, { duration: dur }).catch(() => {}); }
+  // Auto-sync lyrics by song length when we have raw lyrics but no timed lines yet
+  const raw = song.lyricsRaw || (document.querySelector(`#lyricText-${song.id}`)?.value || '');
+  if ((!song.lines || !song.lines.length) && raw && raw.trim() && dur) {
+    const lines = autoSpaceLines(cleanLyrics(raw), dur);
+    Studio.setLines(lines);
+    await updateSong(song.id, { lines }).catch(() => {});
+    const ta = document.querySelector(`#studioLyricsInput`); if (ta && !ta.value) ta.value = cleanLyrics(raw).join('\n');
+    notify(`✨ Lyrics auto-synced across ${Math.round(dur)}s. Fine-tune times in Studio, or tap <b>RAGina enhance</b> to polish.`, 'success', true);
+  } else {
+    renderLyricEditor(song);
+  }
+  updateStudioDownloadLink(song);
+}
+
+async function openSongInStudio(songId) {
+  const song = songs.find(s => s.id === songId);
+  if (!song) return;
+  switchTab('studio');
+  try {
+    await loadSongIntoStudio(song);
+    toast(`▶ ${song.title || 'Song'} open in Studio`);
+  } catch (e) {
+    notify(`❌ Could not open in Studio: ${escapeHtml(e.message)}`, 'error', true);
+  }
+}
+
+$('#btnLoadStudioSong').addEventListener('click', async () => {
+  const id = $('#studioSong').value;
+  if (!id) { notify('⚠️ Select a downloaded song first (add one in the <b>Inbox</b> tab).', 'warn', true); switchTab('inbox'); return; }
+  const song = songs.find(s => s.id === id);
+  try { await loadSongIntoStudio(song); toast('Song loaded in studio'); }
+  catch (e) { notify(`❌ Failed to load song in Studio: ${escapeHtml(e.message)}`, 'error', true); }
+});
+
+/* Auto-sync pasted lyrics evenly across the song's real duration (Shortwave-style) */
+$('#btnStudioAutoSync').addEventListener('click', async () => {
+  const song = songs.find(s => s.id === currentSongId);
+  if (!song) { notify('⚠️ Load a song into Studio first (Inbox → <b>Open in Studio</b>).', 'warn', true); return; }
+  const text = $('#studioLyricsInput').value || song.lyricsRaw || '';
+  if (!text.trim()) { notify('⚠️ Paste lyrics in the box above first.', 'warn', true); return; }
+  const dur = (Studio.duration && isFinite(Studio.duration)) ? Studio.duration : (song.duration || 0);
+  if (!dur) { notify('⚠️ Song length not known yet — press Play once, then Auto-sync.', 'warn', true); return; }
+  const lines = autoSpaceLines(cleanLyrics(text), dur);
+  Studio.setLines(lines);
+  await updateSong(song.id, { lines, lyricsRaw: text }).catch(() => {});
+  notify(`✨ ${lines.length} lines auto-synced across ${Math.round(dur)}s. Want better wording? Tap <b>RAGina enhance</b>.`, 'success', true);
 });
 
 Studio.onLineChange = (lines, activeIdx) => {
@@ -829,16 +877,14 @@ function safeName(s) { return String(s).replace(/[\\/:*?"<>|]+/g, ' ').trim() ||
 function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":"&#39;" }[c])); }
 
 /* ---------- tab router ---------- */
-const tabs = document.querySelectorAll('.tab');
-const panels = document.querySelectorAll('.tabpanel');
-tabs.forEach(tab => {
-  tab.addEventListener('click', () => {
-    tabs.forEach(t => t.classList.remove('active'));
-    panels.forEach(p => p.classList.remove('active'));
-    tab.classList.add('active');
-    $('#' + tab.dataset.tab).classList.add('active');
-    if (tab.dataset.tab === 'studio') { Studio.resize(); }
-  });
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === name));
+  document.querySelectorAll('.tabpanel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + name));
+  if (name === 'studio') { try { Studio.resize(); } catch (_) {} }
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+document.querySelectorAll('.tab').forEach(tab => {
+  tab.addEventListener('click', () => switchTab(tab.dataset.tab));
 });
 
 /* ---------- boot ---------- */
