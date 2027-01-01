@@ -1,5 +1,5 @@
-// Muzilyrical — Service Worker v5 (network-first: updates always reach users)
-const CACHE = 'muzilyrical-v5';
+// Muzilyrical — Service Worker v6 (network-first: updates always reach users)
+const CACHE = 'muzilyrical-v6';
 const ASSETS = [
   './',
   './index.html',
@@ -13,6 +13,7 @@ const ASSETS = [
   './js/export.js',
   './js/ragina.js',
   './js/frame.js',
+  './js/voice.js',
   './manifest.json',
   './assets/muzilyrical-logo.svg',
   './config.yml.example'

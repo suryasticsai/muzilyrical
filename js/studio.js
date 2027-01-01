@@ -87,15 +87,18 @@ export const Studio = {
     this.ac = new (window.AudioContext || window.webkitAudioContext)();
     const ab = await song.mp3Blob.arrayBuffer();
     const buf = await this.ac.decodeAudioData(ab);
+    this.decodedBuffer = buf;
+    this.karaokeBuffer = null; this.karaoke = false; this.audio.volume = 1;
     this.audioDuration = buf.duration;
     this.waveData = this.downsample(buf.getChannelData(0), 600);
-    // Cover art from Suno (once per song; user upload overrides via setCoverBlob)
+    // Cover art from Suno as a blob (keeps exported canvas untainted); once per song
     if (song.coverUrl && this._coverSongId !== song.id) {
       this._coverSongId = song.id;
-      const img = new Image();
-      img.crossOrigin = 'anonymous';
-      img.onload = () => { this.coverImg = img; this.drawPreview(); };
-      img.src = song.coverUrl;
+      fetch(song.coverUrl, { mode: 'cors' })
+        .then(r => r.ok ? r.blob() : null)
+        .then(b => b ? this.setCoverBlob(b) : null)
+        .then(() => this.drawPreview())
+        .catch(() => {});
     }
     this.drawWaveform();
     this.drawPreview();
@@ -183,14 +186,66 @@ export const Studio = {
   play() {
     if (!this.audio.src) return;
     const p = this.audio.paused ? this.audio.play() : Promise.resolve();
-    p.then(() => { this.isPlaying = true; this.tick(); }).catch(() => {});
+    p.then(() => { this.isPlaying = true; if (this.karaoke) this._startKaraokeSource(); this.tick(); }).catch(() => {});
   },
-  pause() { this.audio.pause(); this.isPlaying = false; cancelAnimationFrame(this.rafId); },
-  stop() { this.pause(); this.audio.currentTime = 0; this.drawPlayhead(); },
+  pause() { this.audio.pause(); this._stopKaraokeSource(); this.isPlaying = false; cancelAnimationFrame(this.rafId); },
+  stop() { this.pause(); this.audio.currentTime = 0; this.drawPlayhead(); this.drawPreview(); },
   seek(sec) {
     this.audio.currentTime = Math.max(0, Math.min(sec, this.duration));
     this.drawPlayhead();
+    this.drawPreview();
+    if (this.karaoke && !this.audio.paused) this._startKaraokeSource();
     if (this.onTimeUpdate) this.onTimeUpdate(this.audio.currentTime);
+  },
+
+  /* ---------- Karaoke preview: soften/remove center-panned vocals (classic L−R method) ---------- */
+  async makeKaraokeBuffer() {
+    const buf = this.decodedBuffer;
+    if (!buf) return null;
+    const oc = new OfflineAudioContext(2, buf.length, buf.sampleRate);
+    const src = oc.createBufferSource(); src.buffer = buf;
+    const split = oc.createChannelSplitter(2);
+    const merge = oc.createChannelMerger(2);
+    const mk = (gainVal, chIn, chOut) => {
+      const g = oc.createGain(); g.gain.value = gainVal;
+      split.connect(g, chIn); g.connect(merge, 0, chOut);
+    };
+    src.connect(split);
+    mk(1, 0, 0); mk(-0.85, 1, 0);   // L − 0.85R
+    mk(1, 1, 1); mk(-0.85, 0, 1);   // R − 0.85L
+    merge.connect(oc.destination);
+    src.start();
+    return oc.startRendering();
+  },
+  _startKaraokeSource() {
+    this._stopKaraokeSource();
+    if (!this.karaokeBuffer || !this.ac) return;
+    this.ac.resume?.();
+    const src = this.ac.createBufferSource();
+    src.buffer = this.karaokeBuffer;
+    src.connect(this.ac.destination);
+    try { src.start(0, Math.min(this.audio.currentTime || 0, Math.max(0, this.karaokeBuffer.duration - 0.05))); }
+    catch (_) { try { src.start(); } catch (__) {} }
+    this.karaokeSource = src;
+  },
+  _stopKaraokeSource() {
+    if (this.karaokeSource) {
+      try { this.karaokeSource.stop(); } catch (_) {}
+      try { this.karaokeSource.disconnect(); } catch (_) {}
+      this.karaokeSource = null;
+    }
+  },
+  async setKaraoke(on) {
+    this.karaoke = !!on;
+    if (!this.decodedBuffer) { if (on) throw new Error('Load a song into Studio first'); return; }
+    if (on) {
+      if (!this.karaokeBuffer) this.karaokeBuffer = await this.makeKaraokeBuffer();
+      this.audio.volume = 0;
+      if (!this.audio.paused) this._startKaraokeSource();
+    } else {
+      this._stopKaraokeSource();
+      this.audio.volume = 1;
+    }
   },
   tick() {
     if (!this.isPlaying) return;

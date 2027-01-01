@@ -2,14 +2,15 @@
 // Shortwave-style: visualizer (bars/ring/wave/particles), effects, cover, title/artist/@handle, lyric telop.
 
 export const VIDEO_DEFAULTS = {
-  vizStyle: 'bars',
+  vizStyle: 'ring',
   fx: 'none',
   color: '#7c5cff',
   font: 'sans',
   titleScale: 1,
   lyricScale: 1,
   coverSize: 100,
-  bgMode: 'blur'
+  bgMode: 'blur',
+  lyricStyle: 'karaoke'
 };
 
 const FONTS = {
@@ -55,7 +56,7 @@ function drawVisualizer(ctx, style, w, h, t, total, color, wave, coverCx, coverC
     for (let i = 0; i < n; i++) {
       const v = lvl(i / n), bh = 4 + v * maxH;
       ctx.globalAlpha = 0.55 + v * 0.45;
-      ctx.fillRect(i * bw + bw * 0.2, base - bh, bw * 0.6, bh);
+      roundRect(ctx, i * bw + bw * 0.2, base - bh, bw * 0.6, bh, bw * 0.3); ctx.fill();
     }
   } else if (style === 'ring') {
     const n = 72, R = coverR + Math.min(w, h) * 0.03;
@@ -213,10 +214,35 @@ export function drawVideoFrame(ctx, o) {
     ctx.drawImage(cover, cx - dw / 2, cy - dh / 2, dw, dh);
     ctx.restore();
   } else {
-    ctx.fillStyle = color;
-    ctx.beginPath(); ctx.arc(cx, cy, box / 2, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.font = font(Math.round(box * 0.42)); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText('♪', cx, cy + box * 0.02);
+    // Premium generated artwork when no cover image: gradient panel + rings + initials
+    ctx.save();
+    const g2 = ctx.createLinearGradient(cx - box / 2, cy - box / 2, cx + box / 2, cy + box / 2);
+    g2.addColorStop(0, color); g2.addColorStop(1, '#171233');
+    roundRect(ctx, cx - box / 2, cy - box / 2, box, box, w / 60);
+    ctx.fillStyle = g2; ctx.fill();
+    ctx.clip();
+    ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+    for (let r = box * 0.18; r < box * 0.75; r += box * 0.15) {
+      ctx.lineWidth = Math.max(1.5, w / 400);
+      ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+    }
+    // mini equalizer bars along the bottom of the panel
+    ctx.fillStyle = 'rgba(255,255,255,0.5)';
+    const nb = 18, bw2 = box / nb;
+    for (let i = 0; i < nb; i++) {
+      const v = levelAt(o.wave, t, total || 1) * (0.4 + hash(i * 7) * 0.6);
+      const bh = 4 + v * box * 0.16;
+      roundRect(ctx, cx - box / 2 + i * bw2 + bw2 * 0.25, cy + box / 2 - bh - box * 0.06, bw2 * 0.5, bh, bw2 * 0.25); ctx.fill();
+    }
+    const initials = (o.title ? o.title.trim().split(/\s+/).slice(0, 2).map(x => x[0]).join('').toUpperCase() : '');
+    if (initials) {
+      ctx.fillStyle = 'rgba(255,255,255,0.92)';
+      ctx.font = font(Math.round(box * 0.34));
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(initials, cx, cy - box * 0.04);
+      ctx.textBaseline = 'alphabetic';
+    }
+    ctx.restore();
   }
 
   // Visualizer (behind text, above bg)
@@ -243,18 +269,49 @@ export function drawVideoFrame(ctx, o) {
     ctx.fillText(o.handle.startsWith('@') ? o.handle : '@' + o.handle, w / 2, h * 0.545 + titleSize * 1.55, w * 0.9);
   }
 
-  // Lyric telop (current line, pill background)
+  // Lyric telop — karaoke word-fill (sung words lit, upcoming dim) or plain line.
+  // No line active (intro/outro/instrumental gaps) => nothing shown.
   const line = (o.lines || []).find(l => t >= l.start && t <= l.end);
   if (line && line.text) {
     const fs = Math.round(w / 17) * s.lyricScale;
     ctx.font = font(fs);
-    const tw = Math.min(ctx.measureText(line.text).width, w * 0.88);
-    const th = fs * 1.7, tx = (w - tw) / 2 - fs * 0.5, ty = h * 0.68;
-    ctx.fillStyle = 'rgba(0,0,0,0.55)';
-    roundRect(ctx, tx, ty - th / 2, tw + fs, th, th / 2); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.textBaseline = 'middle';
-    ctx.fillText(line.text, w / 2, ty + fs * 0.04, w * 0.88);
-    ctx.textBaseline = 'alphabetic';
+    const ty = h * 0.68;
+    if (s.lyricStyle === 'karaoke') {
+      const words = line.text.split(/\s+/).filter(Boolean);
+      const widths = words.map(wd => ctx.measureText(wd).width);
+      const spaceW = ctx.measureText(' ').width;
+      const totalW = widths.reduce((a, b) => a + b, 0) + spaceW * Math.max(0, words.length - 1);
+      const scaleDown = totalW > w * 0.82 ? (w * 0.82) / totalW : 1;
+      const effFs = fs * scaleDown;
+      const totalEff = totalW * scaleDown;
+      const th = effFs * 1.9;
+      ctx.fillStyle = 'rgba(0,0,0,0.55)';
+      roundRect(ctx, (w - totalEff) / 2 - effFs * 0.7, ty - th / 2, totalEff + effFs * 1.4, th, th / 2); ctx.fill();
+      ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      const lineDur = Math.max(0.1, line.end - line.start);
+      const totalChars = line.text.length || 1;
+      let x = (w - totalEff) / 2, charsBefore = 0;
+      words.forEach((wd, wi) => {
+        const wStart = line.start + (charsBefore / totalChars) * lineDur;
+        const sung = t >= wStart;
+        ctx.font = font(effFs);
+        ctx.fillStyle = sung ? color : 'rgba(255,255,255,0.45)';
+        if (sung) { ctx.shadowColor = color; ctx.shadowBlur = w / 120; }
+        ctx.fillText(wd, x, ty + effFs * 0.03);
+        ctx.shadowBlur = 0;
+        x += widths[wi] * scaleDown + spaceW * scaleDown;
+        charsBefore += wd.length + 1;
+      });
+      ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    } else {
+      const tw = Math.min(ctx.measureText(line.text).width, w * 0.88);
+      const th = fs * 1.7, tx = (w - tw) / 2 - fs * 0.5;
+      ctx.fillStyle = 'rgba(0,0,0,0.55)';
+      roundRect(ctx, tx, ty - th / 2, tw + fs, th, th / 2); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.textBaseline = 'middle';
+      ctx.fillText(line.text, w / 2, ty + fs * 0.04, w * 0.88);
+      ctx.textBaseline = 'alphabetic';
+    }
   }
 
   // Effects (particles etc. on top)

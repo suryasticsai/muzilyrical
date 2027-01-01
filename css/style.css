@@ -270,6 +270,7 @@ hr { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
 .song-prog-pct { font-size: 0.72rem; color: var(--accent-hover); min-width: 36px; font-family: ui-monospace, monospace; }
 
 /* Shortwave-style Studio additions */
+.ic { width: 16px; height: 16px; vertical-align: -3px; margin-right: 5px; flex: none; }
 input[type="range"] { padding: 0; accent-color: var(--accent); }
 .lrc-preview {
   background: #0f111a; border: 1px solid var(--border); border-radius: 8px;

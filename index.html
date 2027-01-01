@@ -112,8 +112,8 @@
           <select id="studioSong"></select>
         </div>
         <button class="btn primary" id="btnLoadStudioSong">Load into studio</button>
-        <button class="btn" id="btnStudioUpload">📁 Upload MP3/M4A</button>
-        <a class="btn" id="btnStudioDownload" href="#" download style="margin-left:auto;display:none;text-decoration:none">💾 Download Audio</a>
+        <button class="btn" id="btnStudioUpload"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V5m0 0L8 9m4-4l4 4"/><path d="M4 17v2a1 1 0 001 1h14a1 1 0 001-1v-2"/></svg>Upload MP3/M4A</button>
+        <a class="btn" id="btnStudioDownload" href="#" download style="margin-left:auto;display:none;text-decoration:none"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0l-4-4m4 4l4-4"/><path d="M4 17v2a1 1 0 001 1h14a1 1 0 001-1v-2"/></svg>Download Audio</a>
         <label style="margin-left:auto">Aspect</label>
         <div style="display:flex;gap:6px">
           <button class="btn aspect-btn" data-ratio="16:9">16:9 YouTube</button>
@@ -148,7 +148,7 @@
             <div class="small hint" style="color:var(--success)">🎵 Audio ready to download</div>
             <div id="studioDownloadName" class="small" style="font-weight:600;color:var(--text)"></div>
           </div>
-          <a class="btn primary" id="btnStudioDownloadCard" href="#" download style="text-decoration:none">💾 Download MP3/M4A</a>
+          <a class="btn primary" id="btnStudioDownloadCard" href="#" download style="text-decoration:none"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0l-4-4m4 4l4-4"/><path d="M4 17v2a1 1 0 001 1h14a1 1 0 001-1v-2"/></svg>Download MP3/M4A</a>
         </div>
       </div>
 
@@ -215,15 +215,32 @@
           </div>
           <textarea id="studioLyricsInput" rows="3" placeholder="Paste basic lyrics here ([Verse]/[Chorus] headers auto-removed)…" style="margin-top:10px"></textarea>
           <div class="ctrl-row" style="margin:8px 0">
-            <button class="btn small" id="btnPasteLyrics">📋 Paste</button>
-            <button class="btn small" id="btnRaginaStudio">✨ RAGina polish</button>
-            <button class="btn small primary" id="btnStudioAutoSync">✨ Auto-sync to song length</button>
-            <button class="btn small" id="btnMakeLrc">🎵 RAGina → timed .LRC</button>
+            <button class="btn small" id="btnPasteLyrics"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4a3 3 0 016 0M9 11h6M9 15h4"/></svg>Paste</button>
+            <button class="btn small" id="btnRaginaStudio"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M11 3l1.7 4.5L17 9l-4.3 1.5L11 15l-1.7-4.5L5 9l4.3-1.5z"/><path d="M18.5 14l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg>RAGina polish</button>
+            <button class="btn small primary" id="btnStudioAutoSync"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg>Auto-sync (voice-detected)</button>
+            <button class="btn small" id="btnMakeLrc"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l10-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg>RAGina → timed .LRC</button>
           </div>
           <div class="ctrl-row" style="margin:0 0 8px">
-            <button class="btn small" id="btnTapMode">🎤 Tap-timing: OFF</button>
-            <button class="btn small primary" id="btnTapNow" disabled>🎤 Line started!</button>
+            <button class="btn small" id="btnTapMode"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg><span id="tapModeLabel">Tap-timing: OFF</span></button>
+            <button class="btn small primary" id="btnTapNow" disabled><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg>Line started!</button>
           </div>
+          <div class="row gap-8" style="margin-top:8px;align-items:end">
+            <div><label>Sync method</label>
+              <select id="syncMode">
+                <option value="smart" selected>Smart voice-detected</option>
+                <option value="even">Even spacing</option>
+              </select></div>
+            <div><label>Lyrics start override (sec — blank = auto-detect intro)</label><input id="lyricStartOverride" type="number" min="0" step="0.1" placeholder="auto"></div>
+          </div>
+          <div class="row gap-8" style="margin-top:8px;align-items:end">
+            <div><label>Lyric display</label>
+              <select id="lyricStyle">
+                <option value="karaoke" selected>Karaoke (word-by-word)</option>
+                <option value="line">Full line</option>
+              </select></div>
+            <div><label style="display:flex;gap:8px;align-items:center;padding-bottom:8px"><input type="checkbox" id="karaokeToggle" style="width:auto"> Karaoke preview <span class="small">(soften center vocals while practicing)</span></label></div>
+          </div>
+          <p class="small" id="voiceInfo" style="color:var(--accent-hover)"></p>
           <pre id="lrcPreview" class="lrc-preview" style="display:none"></pre>
           <div id="lyricLines"></div>
           <p class="small hint">Shortwave-style: play the song and tap <b>🎤 Line started!</b> as each line begins — or one-tap Auto-sync. ▶ on a line previews from there. Export is step 4 in the Export tab.</p>
@@ -379,6 +396,13 @@ import { loadConfig, saveConfig, songFolder, addSong, updateSong, loadSongs, rem
 import { extractSongUuids } from './js/links.js';
 import { downloadSong, importMp3File, saveAudioToDownloads, setToast, setNotify } from './js/download.js';
 import { cleanLyrics, toLrc, toSrt, toTxt, downloadText, autoSpaceLines, raginaEnhance } from './js/lyrics.js';
+import { analyzeVoice, assignLinesSmart, evenTimedLines } from './js/voice.js';
+
+const ICON = {
+  download: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0l-4-4m4 4l4-4"/><path d="M4 17v2a1 1 0 001 1h14a1 1 0 001-1v-2"/></svg>',
+  upload: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V5m0 0L8 9m4-4l4 4"/><path d="M4 17v2a1 1 0 001 1h14a1 1 0 001-1v-2"/></svg>',
+  note: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l10-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg>'
+};
 import { Studio } from './js/studio.js';
 import { Exporter } from './js/export.js';
 import { generatePrompt, randomPrompt, downloadPrompt } from './js/albumart.js';
@@ -436,8 +460,8 @@ function songCardHtml(s) {
   const hasAudio = s.status === 'downloaded';
   const actions = hasAudio ? `` : `
     <div class="row gap-8" style="margin-top:8px">
-      <button class="btn small btn-download" data-id="${s.id}">🎵 Fetch audio</button>
-      <button class="btn small btn-import" data-id="${s.id}">📁 Upload MP3/M4A…</button>
+      <button class="btn small btn-download" data-id="${s.id}">${ICON.note}Fetch audio</button>
+      <button class="btn small btn-import" data-id="${s.id}">${ICON.upload}Upload MP3/M4A…</button>
     </div>`;
   return `
     <div class="song-card" data-id="${s.id}">
@@ -450,7 +474,7 @@ function songCardHtml(s) {
       <div class="song-actions">
         <span class="status ${statusCls}">${statusTxt}</span>
         ${actions}
-        ${hasAudio ? `<button class="btn small primary btn-open-studio" data-id="${s.id}">▶ Open in Studio</button><button class="btn small btn-save" data-id="${s.id}">💾 Save audio…</button>` : ''}
+        ${hasAudio ? `<button class="btn small primary btn-open-studio" data-id="${s.id}">▶ Open in Studio</button><button class="btn small btn-save" data-id="${s.id}">${ICON.download}Save audio…</button>` : ''}
       </div>
     </div>
     <div class="song-lyrics" id="lyrics-${s.id}" style="display:none;margin-top:10px;padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--surface-2)">
@@ -726,11 +750,26 @@ async function loadSongIntoStudio(song) {
   // Auto-sync lyrics by song length when we have raw lyrics but no timed lines yet
   const raw = song.lyricsRaw || (document.querySelector(`#lyricText-${song.id}`)?.value || '');
   if ((!song.lines || !song.lines.length) && raw && raw.trim() && dur) {
-    const lines = autoSpaceLines(cleanLyrics(raw), dur);
+    const texts = cleanLyrics(raw);
+    let lines = null, smart = null;
+    try {
+      if (Studio.decodedBuffer && $('#syncMode')?.value !== 'even') {
+        const analysis = analyzeVoice(Studio.decodedBuffer);
+        const r = assignLinesSmart(texts, analysis, dur, null);
+        lines = r.lines; smart = r;
+      }
+    } catch (_) {}
+    if (!lines) lines = evenTimedLines(texts, dur, 0);
     Studio.setLines(lines);
     await updateSong(song.id, { lines }).catch(() => {});
-    const ta = document.querySelector(`#studioLyricsInput`); if (ta && !ta.value) ta.value = cleanLyrics(raw).join('\n');
-    notify(`✨ Lyrics auto-synced across ${Math.round(dur)}s. Fine-tune times in Studio, or tap <b>RAGina enhance</b> to polish.`, 'success', true);
+    const ta = document.querySelector(`#studioLyricsInput`); if (ta && !ta.value) ta.value = texts.join('\n');
+    const vi = $('#voiceInfo');
+    if (smart) {
+      vi.textContent = `Voice detected at ${Studio.mmss(smart.firstVoice)} · ${smart.segCount} vocal phrases · lines snapped to singing (music gaps show nothing)`;
+      notify(`Smart sync: voice starts at <b>${Studio.mmss(smart.firstVoice)}</b> — intro skipped, ${lines.length} lines snapped to vocal phrases.`, 'success', true);
+    } else {
+      notify(`Lyrics auto-synced across ${Math.round(dur)}s.`, 'success', true);
+    }
   } else {
     renderLyricEditor(song);
   }
@@ -757,18 +796,57 @@ $('#btnLoadStudioSong').addEventListener('click', async () => {
   catch (e) { notify(`❌ Failed to load song in Studio: ${escapeHtml(e.message)}`, 'error', true); }
 });
 
-/* Auto-sync pasted lyrics evenly across the song's real duration (Shortwave-style) */
+/* Auto-sync: smart voice-detected alignment (skips music intros) or even spacing */
+function smartSyncLines(texts, song, dur) {
+  const mode = $('#syncMode')?.value || 'smart';
+  const overrideRaw = $('#lyricStartOverride')?.value;
+  const override = overrideRaw === '' || overrideRaw == null ? null : Number(overrideRaw);
+  if (mode === 'smart' && Studio.decodedBuffer) {
+    try {
+      const analysis = analyzeVoice(Studio.decodedBuffer);
+      const r = assignLinesSmart(texts, analysis, dur, override);
+      return { lines: r.lines, info: r };
+    } catch (_) {}
+  }
+  const start = (override != null && isFinite(override)) ? override : 0;
+  return { lines: evenTimedLines(texts, dur, start), info: { mode: 'even', firstVoice: start, segCount: 0 } };
+}
+
 $('#btnStudioAutoSync').addEventListener('click', async () => {
   const song = songs.find(s => s.id === currentSongId);
   if (!song) { notify('⚠️ Load a song into Studio first (Inbox → <b>Open in Studio</b>).', 'warn', true); return; }
   const text = $('#studioLyricsInput').value || song.lyricsRaw || '';
   if (!text.trim()) { notify('⚠️ Paste lyrics in the box above first.', 'warn', true); return; }
   const dur = (Studio.duration && isFinite(Studio.duration)) ? Studio.duration : (song.duration || 0);
-  if (!dur) { notify('⚠️ Song length not known yet — press Play once, then Auto-sync.', 'warn', true); return; }
-  const lines = autoSpaceLines(cleanLyrics(text), dur);
-  Studio.setLines(lines);
-  await updateSong(song.id, { lines, lyricsRaw: text }).catch(() => {});
-  notify(`✨ ${lines.length} lines auto-synced across ${Math.round(dur)}s. Want better wording? Tap <b>RAGina enhance</b>.`, 'success', true);
+  if (!dur) { notify('⚠️ Song length not known yet — press ▶ Play once, then Auto-sync.', 'warn', true); return; }
+  const btn = $('#btnStudioAutoSync'); const orig = btn.innerHTML;
+  btn.disabled = true; btn.textContent = 'Analyzing voice…';
+  try {
+    await new Promise(r => setTimeout(r, 30)); // let the button paint before DSP
+    const texts = cleanLyrics(text);
+    const { lines, info } = smartSyncLines(texts, song, dur);
+    Studio.setLines(lines);
+    await updateSong(song.id, { lines, lyricsRaw: text }).catch(() => {});
+    const vi = $('#voiceInfo');
+    if (info.mode === 'smart') {
+      vi.textContent = `Voice detected at ${Studio.mmss(info.firstVoice)} · ${info.segCount} vocal phrases · ${lines.length} lines synced`;
+      notify(`Smart voice sync: singing starts <b>${Studio.mmss(info.firstVoice)}</b> — intro skipped. ${lines.length} lines snapped to voice.`, 'success', true);
+    } else {
+      vi.textContent = `Even spacing from ${Studio.mmss(info.firstVoice || 0)} · ${lines.length} lines`;
+      notify(`✨ ${lines.length} lines evenly synced across ${Math.round(dur)}s.`, 'success', true);
+    }
+  } finally { btn.disabled = false; btn.innerHTML = orig; }
+});
+
+/* Karaoke preview toggle: soften/remove center vocals for sing-along practice */
+$('#karaokeToggle')?.addEventListener('change', async (e) => {
+  try {
+    await Studio.setKaraoke(e.target.checked);
+    notify(e.target.checked ? 'Karaoke preview ON — center vocals softened (classic L−R method). Exported video keeps full audio.' : 'Karaoke preview OFF — full mix restored.', 'info', true);
+  } catch (err) {
+    e.target.checked = false;
+    notify(`❌ Could not enable karaoke preview: ${escapeHtml(err.message)}`, 'error', true);
+  }
 });
 
 Studio.onLineChange = (lines, activeIdx) => {
@@ -830,7 +908,8 @@ function readVideoSettings() {
     font: $('#vidFont')?.value || 'sans',
     coverSize: Number($('#coverSize')?.value || 100),
     titleScale: Number($('#titleSize')?.value || 100) / 100,
-    lyricScale: Number($('#lyricSize')?.value || 100) / 100
+    lyricScale: Number($('#lyricSize')?.value || 100) / 100,
+    lyricStyle: $('#lyricStyle')?.value || 'karaoke'
   };
 }
 function applyVideoSettings(s) {
@@ -840,6 +919,7 @@ function applyVideoSettings(s) {
   set('#bgMode', s.bgMode); set('#vidFont', s.font);
   set('#coverSize', s.coverSize); set('#titleSize', s.titleScale ? Math.round(s.titleScale * 100) : null);
   set('#lyricSize', s.lyricScale ? Math.round(s.lyricScale * 100) : null);
+  set('#lyricStyle', s.lyricStyle);
   $('#coverSizeVal').textContent = `${$('#coverSize')?.value || 100}%`;
   $('#titleSizeVal').textContent = `${$('#titleSize')?.value || 100}%`;
   $('#lyricSizeVal').textContent = `${$('#lyricSize')?.value || 100}%`;
@@ -856,7 +936,7 @@ function syncVideoSettings() {
   const song = songs.find(x => x.id === currentSongId);
   if (song) updateSong(song.id, { videoSettings: s }).catch(() => {});
 }
-['vizStyle','fxStyle','vizColor','bgMode','vidFont'].forEach(id => $('#' + id)?.addEventListener('change', syncVideoSettings));
+['vizStyle','fxStyle','vizColor','bgMode','vidFont','lyricStyle'].forEach(id => $('#' + id)?.addEventListener('change', syncVideoSettings));
 ['vidTitle','vidArtist','vidHandle'].forEach(id => $('#' + id)?.addEventListener('input', syncVideoSettings));
 ['coverSize','titleSize','lyricSize'].forEach(id => $('#' + id)?.addEventListener('input', syncVideoSettings));
 
@@ -919,18 +999,24 @@ $('#btnMakeLrc')?.addEventListener('click', async () => {
   const dur = (Studio.duration && isFinite(Studio.duration)) ? Studio.duration : (song.duration || 0);
   if (!dur) { notify('⚠️ Song length not known yet — press ▶ Play once, then make the .LRC.', 'warn', true); return; }
   const btn = $('#btnMakeLrc'); const orig = btn.textContent;
-  btn.disabled = true; btn.textContent = '🎵 RAGina making .LRC…';
+  btn.disabled = true; btn.textContent = 'RAGina making .LRC…';
   try {
     const polished = await raginaEnhance(text).catch(() => cleanLyrics(text).join('\n'));
     const cleaned = cleanLyrics(polished);
-    const lines = autoSpaceLines(cleaned, dur);
+    const { lines, info } = smartSyncLines(cleaned, song, dur);
     Studio.setLines(lines);
     $('#studioLyricsInput').value = cleaned.join('\n');
     const lrc = toLrc(lines);
     const pre = $('#lrcPreview'); pre.style.display = 'block'; pre.textContent = lrc;
     downloadText(`${safeName(song.title || 'lyrics')}.lrc`, lrc);
     await updateSong(song.id, { lines, lyricsRaw: text }).catch(() => {});
-    notify(`🎵 <b>Timed .LRC ready</b> — ${lines.length} lines synced to ${Math.round(dur)}s. Downloaded + loaded in Studio.`, 'success', true);
+    const vi = $('#voiceInfo');
+    if (info.mode === 'smart') {
+      vi.textContent = `Voice detected at ${Studio.mmss(info.firstVoice)} · ${info.segCount} phrases · LRC synced to singing`;
+      notify(`<b>Timed .LRC ready</b> — ${lines.length} lines snapped to voice from ${Studio.mmss(info.firstVoice)}. Downloaded + loaded in Studio.`, 'success', true);
+    } else {
+      notify(`<b>Timed .LRC ready</b> — ${lines.length} lines across ${Math.round(dur)}s. Downloaded + loaded in Studio.`, 'success', true);
+    }
   } catch (e) {
     notify(`❌ Could not make .LRC: ${escapeHtml(e.message)}`, 'error', true);
   } finally { btn.disabled = false; btn.textContent = orig; }
@@ -940,7 +1026,7 @@ $('#btnMakeLrc')?.addEventListener('click', async () => {
 let tapMode = false, tapIdx = 0;
 $('#btnTapMode')?.addEventListener('click', () => {
   tapMode = !tapMode;
-  $('#btnTapMode').textContent = tapMode ? '🎤 Tap-timing: ON' : '🎤 Tap-timing: OFF';
+  $('#tapModeLabel').textContent = tapMode ? 'Tap-timing: ON' : 'Tap-timing: OFF';
   $('#btnTapNow').disabled = !tapMode;
   if (tapMode) {
     if (!Studio.lines.length) { notify('⚠️ No lyric lines yet — paste lyrics and Auto-sync first, then tap-time.', 'warn', true); }
@@ -954,7 +1040,7 @@ $('#btnTapNow')?.addEventListener('click', () => {
   const lines = Studio.lines;
   if (tapIdx >= lines.length) {
     tapMode = false;
-    $('#btnTapMode').textContent = '🎤 Tap-timing: OFF';
+    $('#tapModeLabel').textContent = 'Tap-timing: OFF';
     $('#btnTapNow').disabled = true;
     notify('✅ Tap-timing finished — lines saved.', 'success', true);
     return;
