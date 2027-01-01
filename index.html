@@ -97,6 +97,7 @@
           <select id="studioSong"></select>
         </div>
         <button class="btn primary" id="btnLoadStudioSong">Load into studio</button>
+        <button class="btn" id="btnStudioDownload" style="margin-left:auto;display:none">💾 Download Audio</button>
         <label style="margin-left:auto">Aspect</label>
         <div style="display:flex;gap:6px">
           <button class="btn aspect-btn active" data-ratio="16:9">16:9 YouTube</button>
@@ -124,6 +125,14 @@
         </div>
         <div class="ctrl-row">
           <button class="btn" id="btnCaptureTime">⏺ Set line time from playhead</button>
+        </div>
+        <!-- Download link card shown when song has audio -->
+        <div id="studioDownloadCard" style="display:none;margin-top:10px;padding:12px;background:#161822;border:1px solid var(--border);border-radius:10px;align-items:center;justify-content:space-between;gap:12px">
+          <div>
+            <div class="small hint" style="color:var(--success)">🎵 Audio ready to download</div>
+            <div id="studioDownloadName" class="small" style="font-weight:600;color:var(--text)"></div>
+          </div>
+          <button class="btn primary" id="btnStudioDownloadCard">💾 Download MP3/M4A</button>
         </div>
       </div>
 
@@ -542,6 +551,19 @@ $('#btnLoadStudioSong').addEventListener('click', async () => {
   try {
     await Studio.loadSong(song);
     renderLyricEditor(song);
+    // Show download audio button if song has audio
+    const dlBtn = $('#btnStudioDownload');
+    const dlCard = $('#studioDownloadCard');
+    const dlName = $('#studioDownloadName');
+    if (song.status === 'downloaded' && song.mp3Blob) {
+      dlBtn.style.display = 'inline-flex';
+      dlBtn.onclick = () => saveAudioToDownloads(song);
+      dlCard.style.display = 'flex';
+      dlName.textContent = song.mp3Name || (song.title || 'Untitled') + '.audio';
+    } else {
+      dlBtn.style.display = 'none';
+      dlCard.style.display = 'none';
+    }
     toast('Song loaded in studio');
   } catch (e) { toast('Failed to load song: ' + e.message); }
 });
