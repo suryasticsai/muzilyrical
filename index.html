@@ -268,6 +268,17 @@
             <div><label>Title size <span id="titleSizeVal">100%</span></label><input type="range" id="titleSize" min="50" max="200" value="100"></div>
             <div><label>Lyric size <span id="lyricSizeVal">100%</span></label><input type="range" id="lyricSize" min="50" max="200" value="100"></div>
           </div>
+          <div style="margin-top:10px">
+            <label>Selected lyric position — drag it on the preview, or use sliders</label>
+            <div class="row gap-8">
+              <div><label>Move ↔ <span id="lyricPosXVal">0%</span></label><input type="range" id="lyricPosX" min="-48" max="48" value="0"></div>
+              <div><label>Move ↕ <span id="lyricPosYVal">0%</span></label><input type="range" id="lyricPosY" min="-55" max="50" value="0"></div>
+            </div>
+            <div class="ctrl-row" style="margin:4px 0 0">
+              <button class="btn small" id="btnResetLyricPos">Reset lyric position</button>
+              <button class="btn small" id="btnCleanSymbols">Remove unwanted symbols</button>
+            </div>
+          </div>
           <textarea id="studioLyricsInput" rows="3" placeholder="Paste basic lyrics here ([Verse]/[Chorus] headers auto-removed)…" style="margin-top:10px"></textarea>
           <div class="ctrl-row" style="margin:8px 0">
             <button class="btn small" id="btnPasteLyrics"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4a3 3 0 016 0M9 11h6M9 15h4"/></svg>Paste</button>
@@ -287,7 +298,7 @@
                 <option value="smart" selected>Smart voice-detected</option>
                 <option value="even">Even spacing</option>
               </select></div>
-            <div><label>Lyrics start override (sec — blank = auto-detect intro)</label><input id="lyricStartOverride" type="number" min="0" step="0.1" placeholder="auto"></div>
+            <div><label>Lyrics start override (clock — blank = auto-detect intro)</label><input id="lyricStartOverride" type="text" inputmode="decimal" placeholder="auto (e.g. 0:27.44)"></div>
           </div>
           <div class="row gap-8" style="margin-top:8px;align-items:end">
             <div><label>Lyric display</label>
@@ -299,7 +310,7 @@
           </div>
           <div class="row gap-8" style="margin-top:8px;align-items:end">
             <div><label style="display:flex;gap:8px;align-items:center;padding-bottom:8px"><input type="checkbox" id="rippleToggle" checked style="width:auto"> Ripple edit — moving one line shifts following lines</label></div>
-            <div><label>First sung line starts at (sec)</label><div style="display:flex;gap:6px"><input id="firstLineStart" type="number" min="0" step="0.01" placeholder="e.g. 27.44"><button class="btn small" id="btnSetFirstLine">Set &amp; ripple</button></div></div>
+            <div><label>First sung line starts at (clock)</label><div style="display:flex;gap:6px"><input id="firstLineStart" type="text" inputmode="decimal" placeholder="0:27.44"><button class="btn small" id="btnSetFirstLine">Set &amp; ripple</button></div></div>
           </div>
           <div class="row gap-8" style="margin-top:8px;align-items:end">
             <div><label>Lyric entrance</label>
@@ -999,7 +1010,7 @@ $('#btnLoadStudioSong').addEventListener('click', async () => {
 function buildSyncedLinesFromItems(items, dur) {
   const mode = $('#syncMode')?.value || 'smart';
   const overrideRaw = $('#lyricStartOverride')?.value;
-  const override = overrideRaw === '' || overrideRaw == null ? null : Number(overrideRaw);
+  const override = parseClockInput(overrideRaw);
   if (mode === 'smart' && Studio.decodedBuffer) {
     try {
       const analysis = analyzeVoice(Studio.decodedBuffer);
@@ -1066,13 +1077,37 @@ function tlDur() {
   const song = songs.find(s => s.id === currentSongId);
   return (Studio.duration && isFinite(Studio.duration)) ? Studio.duration : (song?.duration || 0);
 }
-function fmtT(sec) { return Studio.mmss(sec) + '.' + Math.floor((Math.max(0, sec) % 1) * 10); }
+function fmtT(sec) { return fmtClock(sec); }
+/* Canonical clock format used everywhere: m:ss.cc (e.g. 0:27.44, 1:02:27.44) */
+function fmtClock(sec) {
+  sec = Math.max(0, Number(sec) || 0);
+  let cs = Math.round((sec % 1) * 100);
+  let s = Math.floor(sec % 60);
+  let m = Math.floor(sec / 60);
+  if (cs === 100) { cs = 0; s++; if (s === 60) { s = 0; m++; } }
+  const h = Math.floor(m / 60), mm = m % 60;
+  const secPart = `${String(s).padStart(2, '0')}.${String(cs).padStart(2, '0')}`;
+  return h > 0 ? `${h}:${String(mm).padStart(2, '0')}:${secPart}` : `${mm}:${secPart}`;
+}
+/* Accepts clock format (0:27.44, 1:02:03.5) or plain seconds (27.44) */
+function parseClockInput(str) {
+  if (str == null) return null;
+  const s = String(str).trim();
+  if (!s) return null;
+  if (/^\d+(\.\d+)?$/.test(s)) return Number(s);
+  const parts = s.split(':').map(p => p.trim());
+  if (parts.length < 2 || parts.length > 3) return null;
+  if (!parts.every(p => /^\d+(\.\d+)?$/.test(p))) return null;
+  const nums = parts.map(Number);
+  return parts.length === 2 ? nums[0] * 60 + nums[1] : nums[0] * 3600 + nums[1] * 60 + nums[2];
+}
 function fmtNum(n) { return String(Math.round((Number(n) || 0) * 100) / 100); }
 function selectLine(id) {
   window.__selectedLineId__ = id;
   Studio.setSelectedLine(id);
   document.querySelectorAll('.sync-clip').forEach(c => c.classList.toggle('selected', c.dataset.id === id));
   document.querySelectorAll('.lyric-line').forEach(r => r.classList.toggle('selected', r.dataset.id === id));
+  if (typeof syncLyricPosSliders === 'function') syncLyricPosSliders();
 }
 function renderSyncTimeline(lines) {
   const box = $('#syncTimeline'); if (!box) return;
@@ -1177,7 +1212,7 @@ function renderLyricEditorByLines(lines, activeIdx) {
   const container = $('#lyricLines');
   container.innerHTML = lines.map((l, i) => `
     <div class="lyric-line ${i === activeIdx ? 'active' : ''} ${window.__selectedLineId__ === l.id ? 'selected' : ''}" data-id="${l.id}">
-      <span class="lyric-time"><input type="number" step="0.01" value="${fmtNum(l.start)}" data-id="${l.id}" data-field="start"> → <input type="number" step="0.01" value="${fmtNum(l.end)}" data-id="${l.id}" data-field="end"></span>
+      <span class="lyric-time"><input type="text" inputmode="decimal" value="${fmtClock(l.start)}" data-id="${l.id}" data-field="start"> → <input type="text" inputmode="decimal" value="${fmtClock(l.end)}" data-id="${l.id}" data-field="end"></span>
       <input type="text" class="lyric-text-input" value="${escapeHtml(l.text)}" data-id="${l.id}">
       <span class="lyric-drag" data-id="${l.id}" title="drag not available in MVP — use time inputs">⋮⋮</span>
       <button class="lyric-play btn small" data-id="${l.id}" title="Play from here">▶</button>
@@ -1186,9 +1221,15 @@ function renderLyricEditorByLines(lines, activeIdx) {
   container.querySelectorAll('input').forEach(inp => {
     inp.addEventListener('change', (e) => {
       const id = inp.dataset.id; const field = inp.dataset.field;
-      const val = Number(inp.value);
+      if (field !== 'start' && field !== 'end') return; // text inputs handled below
+      const val = parseClockInput(inp.value);
       const line = Studio.lines.find(x => x.id === id);
       if (!line) return;
+      if (val == null || !isFinite(val)) {
+        inp.value = fmtClock(line[field]);
+        notify('⚠️ Use clock format like 0:27.44 (plain seconds like 27.44 also work).', 'warn', true);
+        return;
+      }
       if (field === 'start' && $('#rippleToggle')?.checked) {
         // Ripple: this line and every following line shift by the same delta,
         // then chain neatly (each start = previous end)
@@ -1239,6 +1280,7 @@ function renderLyricEditorByLines(lines, activeIdx) {
   });
   container.querySelectorAll('input[data-id]').forEach(inp => inp.addEventListener('focus', () => selectLine(inp.dataset.id)));
   renderSyncTimeline(lines);
+  if (typeof syncLyricPosSliders === 'function') syncLyricPosSliders();
 }
 $('#btnAddLine').addEventListener('click', () => {
   Studio.addLine();
@@ -1477,8 +1519,8 @@ seekSliderEl?.addEventListener('input', () => {
 
 /* Set first sung line to an exact second and ripple every following line */
 $('#btnSetFirstLine')?.addEventListener('click', async () => {
-  const v = Number($('#firstLineStart').value);
-  if (!isFinite(v) || v < 0) { notify('⚠️ Type a start second first, e.g. 27.44', 'warn', true); return; }
+  const v = parseClockInput($('#firstLineStart').value);
+  if (v == null || !isFinite(v) || v < 0) { notify('⚠️ Type a clock time first, e.g. 0:27.44 (plain 27.44 also works)', 'warn', true); return; }
   const lines = Studio.lines;
   const firstIdx = lines.findIndex(l => l.kind !== 'music');
   if (firstIdx < 0) { notify('⚠️ No sung lyric lines yet — paste lyrics and Auto-sync first.', 'warn', true); return; }
@@ -1503,14 +1545,15 @@ $('#btnRaginaTiming')?.addEventListener('click', async () => {
   if (!firstLyric) { notify('⚠️ No sung lines yet — paste lyrics and Auto-sync first.', 'warn', true); return; }
   let target = null, how = '';
   const overrideRaw = $('#firstLineStart')?.value;
-  if (overrideRaw !== '' && overrideRaw != null && isFinite(Number(overrideRaw))) { target = Number(overrideRaw); how = 'your typed start'; }
+  const parsedTarget = parseClockInput(overrideRaw);
+  if (parsedTarget != null && isFinite(parsedTarget)) { target = parsedTarget; how = 'your typed start'; }
   else if (Studio.decodedBuffer) {
     try {
       const analysis = analyzeVoice(Studio.decodedBuffer);
       target = analysis.firstVoice; how = `detected voice at ${fmtT(target)} (${analysis.segments.length} phrases)`;
     } catch (_) {}
   }
-  if (target == null) { notify('⚠️ Could not detect voice onset (decode unavailable) — type the start second (e.g. 27.44) then tap again.', 'warn', true); return; }
+  if (target == null) { notify('⚠️ Could not detect voice onset (decode unavailable) — type the start clock time (e.g. 0:27.44) then tap again.', 'warn', true); return; }
   const delta = target - firstLyric.start;
   if (Math.abs(delta) < 0.3) {
     notify(`Timing already aligned — first line at ${fmtT(firstLyric.start)} matches ${how}.`, 'success', true);
@@ -1581,6 +1624,51 @@ $('#btnApplyLrc')?.addEventListener('click', async () => {
   if (song) await updateSong(song.id, { lines: parsed }).catch(() => {});
   Studio.drawPreview();
   if (!$('#lrcRipple')?.checked || !curFirst) notify(`Applied ${parsed.length} timed lines from .LRC editor.`, 'success', true);
+});
+
+/* Selected-lyric position sliders (full-screen freedom, mirrors preview drag) */
+function syncLyricPosSliders() {
+  const line = Studio.lines.find(x => x.id === window.__selectedLineId__);
+  const dx = line ? Math.round((line.dx || 0) * 100) : 0;
+  const dy = line ? Math.round((line.dy || 0) * 100) : 0;
+  const sx = $('#lyricPosX'), sy = $('#lyricPosY');
+  if (sx) sx.value = dx;
+  if (sy) sy.value = dy;
+  const lx = $('#lyricPosXVal'), ly = $('#lyricPosYVal');
+  if (lx) lx.textContent = dx + '%';
+  if (ly) ly.textContent = dy + '%';
+}
+function onLyricPosSlider(e) {
+  const line = Studio.lines.find(x => x.id === window.__selectedLineId__);
+  if (!line) { notify('⚠️ Select a lyric line first (tap a clip or a row).', 'warn', true); syncLyricPosSliders(); return; }
+  if (e.target.id === 'lyricPosX') line.dx = Number(e.target.value) / 100;
+  else line.dy = Number(e.target.value) / 100;
+  Studio.drawPreview();
+  Studio.saveLines();
+  syncLyricPosSliders();
+}
+$('#lyricPosX')?.addEventListener('input', onLyricPosSlider);
+$('#lyricPosY')?.addEventListener('input', onLyricPosSlider);
+$('#btnResetLyricPos')?.addEventListener('click', () => {
+  const line = Studio.lines.find(x => x.id === window.__selectedLineId__);
+  if (!line) { notify('⚠️ Select a lyric line first.', 'warn', true); return; }
+  Studio.updateLine(line.id, { dx: 0, dy: 0 });
+  syncLyricPosSliders();
+  notify('Lyric position reset to center.', 'success', true);
+});
+
+/* Remove unwanted symbols/emojis from the lyrics textbox on demand */
+$('#btnCleanSymbols')?.addEventListener('click', () => {
+  const ta = $('#studioLyricsInput');
+  const before = ta.value;
+  if (!before.trim()) { notify('⚠️ Paste lyrics first, then remove symbols.', 'warn', true); return; }
+  const cleaned = before
+    .replace(/[♪♫♩♪•★☆♥♡→←↑↓◦·]/gu, '')
+    .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, '')
+    .replace(/[ \t]{2,}/g, ' ')
+    .split('\n').map(l => l.trim()).filter(Boolean).join('\n');
+  ta.value = cleaned;
+  notify(cleaned !== before ? 'Symbols removed from lyrics box.' : 'No unwanted symbols found.', 'success', true);
 });
 
 /* playback */

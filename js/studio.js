@@ -80,8 +80,8 @@ export const Studio = {
       if (!telopDrag) return;
       const p = telopPos(e);
       const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-      telopDrag.line.dx = clamp(telopDrag.dx + (p.x - telopDrag.x), -0.45, 0.45);
-      telopDrag.line.dy = clamp(telopDrag.dy + (p.y - telopDrag.y), -0.35, 0.35);
+      telopDrag.line.dx = clamp(telopDrag.dx + (p.x - telopDrag.x), -0.48, 0.48);
+      telopDrag.line.dy = clamp(telopDrag.dy + (p.y - telopDrag.y), -0.55, 0.5);
       if (Math.abs(p.x - telopDrag.x) + Math.abs(p.y - telopDrag.y) > 0.01) telopDrag.moved = true;
       this.drawPreview();
     });
