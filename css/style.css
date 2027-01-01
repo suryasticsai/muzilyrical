@@ -105,12 +105,6 @@ textarea { resize: vertical; min-height: 90px; font-family: ui-monospace, SFMono
 .song-id { font-family: ui-monospace, monospace; font-size: 0.78rem; color: var(--text-muted); word-break: break-all; max-width: 170px; }
 .song-meta { font-size: 0.82rem; color: var(--text); }
 .song-meta .muted { color: var(--text-muted); font-size: 0.76rem; }
-.song-prog { margin-top: 6px; height: 6px; background: #1c1f2a; border: 1px solid var(--border); border-radius: 4px; overflow: hidden; }
-.song-prog-bar { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-hover)); width: 0%; transition: width 0.3s; }
-/* Song cover art */
-.song-cover-wrap { width: 56px; height: 56px; flex-shrink: 0; border-radius: 10px; overflow: hidden; border: 1px solid var(--border); background: #0f111a; display: grid; place-items: center; }
-.song-cover { width: 100%; height: 100%; object-fit: cover; display: block; }
-.song-cover-empty { font-size: 26px; color: var(--accent); }
 .song-actions { display: flex; gap: 6px; justify-content: flex-end; }
 .status { font-size: 0.78rem; padding: 2px 8px; border-radius: 6px; background: #1c1f2a; border: 1px solid var(--border); color: var(--text-muted); white-space: nowrap; }
 .status.ok { color: var(--success); border-color: #226a3d; background: #13281a; }
@@ -234,3 +228,41 @@ hr { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
   #ragina-fab { right: 12px; bottom: 12px; width: 50px; height: 50px; font-size: 1.3rem; }
   #ragina-fab.fab-open { width: 110px; }
 }
+
+/* ---------- Closable notification boxes ---------- */
+.notify-box {
+  position: relative; min-width: 340px; max-width: 520px; padding: 12px 16px;
+  border-radius: 10px; border: 1px solid var(--border); color: var(--text);
+  background: var(--surface-2); box-shadow: var(--shadow);
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; animation: slideDown 0.3s ease;
+}
+.notify-box.info { border-color: var(--accent); background: #1c1a3a; }
+.notify-box.success { border-color: var(--success); background: #1a2e1f; }
+.notify-box.error { border-color: var(--danger); background: #2e1a1a; }
+.notify-box .notify-content { flex: 1; font-size: 0.88rem; line-height: 1.4; }
+.notify-box .notify-close {
+  background: transparent; border: none; color: var(--text-muted);
+  font-size: 1.25rem; cursor: pointer; padding: 0 4px; flex-shrink: 0;
+}
+.notify-box .notify-close:hover { color: var(--text); }
+.notify-box.warn { border-color: var(--warn); background: #2e261a; }
+
+@keyframes slideDown { from { opacity:0; transform:translateY(-12px);} to { opacity:1; transform:none;} }
+
+/* Toast (legacy) */
+.toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #161822; border: 1px solid var(--border); color: var(--text); padding: 10px 18px; border-radius: 8px; box-shadow: var(--shadow); z-index: 100; font-size: 0.85rem; display: none; }
+.toast.show { display: block; }
+.toast.success { border-color: var(--success); }
+.toast.error { border-color: var(--danger); }
+.toast.info { border-color: var(--accent); }
+
+/* ---------- Prominent header logo ---------- */
+.brand-logo { width: 42px; height: 42px; border-radius: 10px; filter: drop-shadow(0 0 10px rgba(124,92,255,0.7)); }
+
+/* ---------- Song card cover + progress ---------- */
+.song-cover-wrap { width: 56px; height: 56px; flex-shrink: 0; border-radius: 10px; overflow: hidden; border: 1px solid var(--border); background: #0f111a; display: grid; place-items: center; }
+.song-cover { width: 100%; height: 100%; object-fit: cover; display: block; }
+.song-cover-empty { font-size: 26px; color: var(--accent); }
+.song-prog { margin-top: 6px; height: 6px; background: #1c1f2a; border: 1px solid var(--border); border-radius: 4px; overflow: hidden; }
+.song-prog-bar { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-hover)); width: 0%; transition: width 0.3s; }

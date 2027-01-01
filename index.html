@@ -8,11 +8,10 @@
 <link rel="stylesheet" href="css/style.css">
 
 <!-- PWA / favicon -->
-<link rel="icon" type="image/png" sizes="32x32" href="assets/muzilyrical-logo.png">
-<link rel="icon" type="image/png" sizes="16x16" href="assets/muzilyrical-logo.png">
-<link rel="apple-touch-icon" href="assets/muzilyrical-logo.png">
+<link rel="icon" type="image/svg+xml" href="assets/muzilyrical-logo.svg">
+<link rel="apple-touch-icon" href="assets/muzilyrical-logo.svg">
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#0b0c10">
+<meta name="theme-color" content="#7c5cff">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Muzilyrical">
@@ -50,15 +49,12 @@
   <section class="tabpanel active" id="tab-inbox">
     <h2>Inbox <em>paste Suno links · upload MP3s · auto-organized library · convert lyrics</em></h2>
 
-    <!-- Config (auto-created on first visit — you can edit anytime) -->
+    <!-- Config (auto-created on first visit — edits auto-save) -->
     <div class="section">
       <div class="section-title">Music Label &amp; Author <span class="badge">auto-saved</span></div>
-      <p class="small hint">Sets your download folders and YouTube metadata. Created automatically on first visit — edit and save anytime.</p>
-      <textarea id="configYml" rows="5" placeholder="# config.yml …"></textarea>
-      <div class="row gap-8" style="margin-top:10px">
-        <button class="btn" id="btnLoadExample">Load example</button>
-        <button class="btn primary" id="btnSaveConfig">Save config.yml</button>
-      </div>
+      <p class="small hint">Sets your download folders and YouTube metadata. Created automatically — edit below, it saves as you type.</p>
+      <textarea id="configYml" rows="4" placeholder="# config.yml …"></textarea>
+      <div class="small hint" id="configStatus">Loading config…</div>
     </div>
 
     <!-- Add songs: links OR file upload -->
@@ -254,6 +250,8 @@
   </div>
 </footer>
 
+<!-- Closable notification system -->
+<div id="notify-container" style="position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:2000;display:flex;flex-direction:column;gap:8px;pointer-events:none"></div>
 <div class="toast" id="toast"></div>
 
 <!-- RAGina AI chatbot widget -->
@@ -290,7 +288,7 @@
 <script type="module">
 import { loadConfig, saveConfig, songFolder, addSong, updateSong, loadSongs, removeSong, db } from './js/config.js';
 import { extractSongUuids } from './js/links.js';
-import { downloadSong, importMp3File, saveMp3ToDownloads, setToast } from './js/download.js';
+import { downloadSong, importMp3File, saveAudioToDownloads, setToast, setNotify } from './js/download.js';
 import { cleanLyrics, toLrc, toSrt, toTxt, downloadText, autoSpaceLines } from './js/lyrics.js';
 import { Studio } from './js/studio.js';
 import { Exporter } from './js/export.js';
@@ -299,8 +297,32 @@ import { RAGina } from './js/ragina.js';
 
 const $ = s => document.querySelector(s);
 const toastEl = $('#toast');
-function toast(msg){ toastEl.textContent = msg; toastEl.classList.add('show'); setTimeout(()=>toastEl.classList.remove('show'), 2200); }
+const notifyContainer = $('#notify-container');
+let notifyId = 0;
+
+function toast(msg, type = 'info') {
+  toastEl.textContent = msg;
+  toastEl.className = 'toast ' + type;
+  toastEl.classList.add('show');
+  setTimeout(() => toastEl.classList.remove('show'), 3000);
+}
+
+function notify(msg, type = 'info', closable = true) {
+  const id = 'n' + (++notifyId);
+  const box = document.createElement('div');
+  box.id = id;
+  box.className = 'notify-box ' + type;
+  box.style.pointerEvents = 'auto';
+  box.innerHTML = `
+    <div class="notify-content">${msg}</div>
+    ${closable ? '<button class="notify-close" onclick="document.getElementById(\'' + id + '\').remove()">✕</button>' : ''}
+  `;
+  notifyContainer.appendChild(box);
+  setTimeout(() => { if (document.getElementById(id)) document.getElementById(id).remove(); }, 8000);
+}
+
 setToast(toast);
+setNotify(notify);
 
 /* ---------- state ---------- */
 let config = {};
@@ -363,7 +385,7 @@ function bindSongCards() {
     if (!root) return;
     root.querySelector('.btn-download')?.addEventListener('click', () => handleDownload(s));
     root.querySelector('.btn-import')?.addEventListener('click', () => handleImport(s));
-    root.querySelector('.btn-save')?.addEventListener('click', () => saveMp3ToDownloads(s));
+    root.querySelector('.btn-save')?.addEventListener('click', () => saveAudioToDownloads(s));
     root.querySelector('.song-id')?.addEventListener('click', () => {
       lyricBox.style.display = lyricBox.style.display === 'none' ? 'block' : 'none';
     });
@@ -451,23 +473,28 @@ libraryFolder: ${config.libraryFolder}
 defaultAspect: ${config.defaultAspect}
 defaultExportLength: ${config.defaultExportLength}
 fadeSeconds: ${config.fadeSeconds}`.trim();
+  $('#configStatus').textContent = '✅ config.yml auto-created and saved to your browser';
   songs = await loadSongs();
   renderSongs();
   refreshStudioSelect();
+  // Auto-save on any change
+  $('#configYml').addEventListener('input', async () => {
+    const parsed = {};
+    for (const line of $('#configYml').value.split(/\r?\n/)) {
+      const m = line.match(/^([^:#]+):\s*(.*)$/);
+      if (m) parsed[m[1].trim()] = m[2].trim().replace(/^"|"$|^'|'$/g, '');
+    }
+    await saveConfig({ label: parsed.label || config.label, author: parsed.author || config.author, libraryFolder: parsed.libraryFolder || config.libraryFolder, defaultAspect: parsed.defaultAspect || config.defaultAspect, defaultExportLength: parsed.defaultExportLength || config.defaultExportLength, fadeSeconds: Number(parsed.fadeSeconds) || config.fadeSeconds });
+    config = await loadConfig();
+    renderSongs();
+    $('#configStatus').textContent = '✅ config.yml auto-saved';
+    setTimeout(() => $('#configStatus').textContent = '✅ config.yml auto-created and saved to your browser', 2000);
+  });
 }
 $('#btnLoadExample').addEventListener('click', async () => {
   const t = await fetch('config.yml.example').then(r => r.text());
   $('#configYml').value = t;
-});
-$('#btnSaveConfig').addEventListener('click', async () => {
-  const parsed = {};
-  for (const line of $('#configYml').value.split(/\r?\n/)) {
-    const m = line.match(/^([^:#]+):\s*(.*)$/);
-    if (m) parsed[m[1].trim()] = m[2].trim().replace(/^"|"$|^'|'$/g, '');
-  }
-  config = await saveConfig({ label: parsed.label || config.label, author: parsed.author || config.author, libraryFolder: parsed.libraryFolder || config.libraryFolder, defaultAspect: parsed.defaultAspect || config.defaultAspect, defaultExportLength: parsed.defaultExportLength || config.defaultExportLength, fadeSeconds: Number(parsed.fadeSeconds) || config.fadeSeconds });
-  renderSongs();
-  toast('config.yml saved');
+  $('#configYml').dispatchEvent(new Event('input'));
 });
 
 /* ---------- parse links ---------- */

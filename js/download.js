@@ -1,25 +1,20 @@
-// Muzilyrical — Suno song extraction + MP3 import + progress
+// Muzilyrical — Suno song extraction + MP3/M4A import + visible progress
 //
-// How we get the audio from a public Suno link (no plugin, no backend):
-//
+// Working no-plugin audio fetch from a public Suno link:
 //   1. oEmbed API  https://studio-api-prod.suno.com/api/oembed?url=<song page>
-//      -> returns title (+ CORS is open, works from GitHub Pages)
-//
+//      -> title (CORS-open, works from GitHub Pages)
 //   2. Public song page embeds an unsigned CloudFront clip URL:
 //      https://d2lwuy8qc234o3.cloudfront.net/1/clip/<uuid>.m4a
-//      That CloudFront distribution sends access-control-allow-origin: *
-//      so we can fetch the .m4a audio directly from the browser.
-//
-//   3. Fallbacks:
-//      https://cdn1.suno.ai/<uuid>.mp4   (public MP4 video, same audio)
-//      https://cdn1.suno.ai/<uuid>.mp3   (usually 403 now — Suno signed the CDN)
-//
-// If every fetch fails, the user can Upload MP3 (file) — the studio works the same.
+//      CloudFront sends access-control-allow-origin: *  -> fetchable from browser
+//   3. Fallbacks: cdn1.suno.ai/{uuid}.mp4  ->  cdn1.suno.ai/{uuid}.mp3 (often 403 now)
+// If everything fails, user can Upload MP3/M4A file — studio works the same.
 import { updateSong, db } from './config.js';
 
-let toast = (msg) => { }; // wired by app.js
+let toast = (msg, type = 'info') => { }; // wired by app.js
+let notify = (msg, type = 'info', closable = true) => { }; // closable notification boxes
 
 export function setToast(fn) { toast = fn; }
+export function setNotify(fn) { notify = fn; }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -40,12 +35,13 @@ export function cdnMp3(uuid) { return `https://cdn1.suno.ai/${uuid}.mp3`; }
 export function coverUrl(uuid) { return `https://cdn2.suno.ai/image_large_${uuid}.jpeg`; }
 
 /* Read a response body as a blob while reporting progress. */
-async function readWithProgress(res, onProgress) {
+async function readWithProgress(res, onProgress, signal) {
   const contentLength = Number(res.headers.get('content-length') || 0);
   const reader = res.body.getReader();
   const chunks = [];
   let received = 0;
   while (true) {
+    if (signal?.aborted) throw new Error('aborted');
     const { done, value } = await reader.read();
     if (done) break;
     chunks.push(value);
@@ -55,24 +51,24 @@ async function readWithProgress(res, onProgress) {
   return new Blob(chunks, { type: res.headers.get('content-type') || 'audio/mp4' });
 }
 
-/* Try a list of audio URL candidates in order; return the first that fetches. */
+/* Try audio URL candidates in order; return the first that fetches. */
 async function tryAudioCandidates(candidates, onProgress, signal) {
   let lastErr = null;
   for (const url of candidates) {
     if (signal?.aborted) throw new Error('aborted');
     try {
       const res = await fetch(url, { mode: 'cors', signal });
-      if (!res.ok) { lastErr = `HTTP ${res.status} ${url}`; continue; }
-      const blob = await readWithProgress(res, onProgress);
+      if (!res.ok) { lastErr = `HTTP ${res.status}`; continue; }
+      const blob = await readWithProgress(res, onProgress, signal);
       return { blob, url, contentType: res.headers.get('content-type') || '' };
     } catch (e) {
       lastErr = e.message;
     }
   }
-  throw new Error(lastErr || 'audio fetch failed');
+  throw new Error(lastErr || 'audio fetch failed — try Upload MP3/M4A');
 }
 
-/* Fetch title (and any embed metadata) from the public oEmbed API — CORS open. */
+/* Fetch title from public oEmbed API — CORS open. */
 async function fetchTitle(uuid, signal) {
   try {
     const res = await fetch(oembedUrl(uuid), { mode: 'cors', signal });
@@ -89,17 +85,14 @@ export async function fetchSunoSong(uuid, onProgress, signal) {
   const titleInfo = await fetchTitle(uuid, signal);
   const title = (titleInfo && titleInfo.title) ? titleInfo.title : `Suno Song ${uuid.slice(0, 8)}`;
 
-  // Audio candidates: CloudFront m4a (works, CORS open) -> CDN mp4 -> CDN mp3 (usually 403)
+  // Audio candidates: CloudFront m4a (works, CORS open) -> CDN mp4 -> CDN mp3 (often 403)
   const candidates = [cloudFrontM4a(uuid), cdnMp4(uuid), cdnMp3(uuid)];
   const { blob, url, contentType } = await tryAudioCandidates(candidates, onProgress, signal);
 
-  const file = new File([blob], `${safeTitle(title)}.${contentType.includes('mp4') ? 'm4a' : 'mp3'}`, { type: contentType });
+  const ext = contentType.includes('mp4') ? 'm4a' : (contentType.includes('mpeg') ? 'mp3' : 'audio');
+  const file = new File([blob], `${safeTitle(title)}.${ext}`, { type: contentType });
   return {
-    blob,
-    file,
-    url,
-    title,
-    uuid,
+    blob, file, url, title, uuid,
     coverUrl: coverUrl(uuid),
     sourceUrl: url,
     fetchedAt: Date.now(),
@@ -108,10 +101,11 @@ export async function fetchSunoSong(uuid, onProgress, signal) {
 
 function safeTitle(t) { return String(t).replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'untitled'; }
 
-/* ---------- save to library ---------- */
+/* Save fetched song to library with visible progress. */
 export async function downloadSong(song, onProgress) {
-  await updateSong(song.id, { status: 'downloading', progress: 0 });
-  toast(`Fetching ${song.title || song.uuid} …`);
+  await updateSong(song.id, { status: 'downloading', progress: 0, error: null });
+  toast(`Fetching ${song.title || song.uuid} …`, 'info');
+  notify(`⬇ Fetching <b>${escapeHtml(song.title || song.uuid)}</b> from Suno…`, 'info', true);
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 120000);
   try {
@@ -133,34 +127,39 @@ export async function downloadSong(song, onProgress) {
       downloadedAt: Date.now(),
     };
     await updateSong(song.id, patch);
-    toast(`Saved "${patch.title}" to library`);
+    toast(`✅ Saved "${patch.title}" to library`, 'success');
+    notify(`✅ <b>${escapeHtml(patch.title)}</b> downloaded & saved to library`, 'success', true);
     return { ok: true, song: await db.get('songs', song.id) };
   } catch (err) {
     clearTimeout(timeout);
-    await updateSong(song.id, { status: 'blocked', error: err.message, progress: 0 });
-    toast(`Direct fetch blocked for "${song.title || song.uuid}". Use Upload MP3 instead.`);
-    return { ok: false, error: err.message };
+    const msg = err.message || 'fetch failed';
+    await updateSong(song.id, { status: 'blocked', error: msg, progress: 0 });
+    toast(`❌ ${msg}`, 'error');
+    notify(`❌ <b>${escapeHtml(song.title || song.uuid)}</b>: ${escapeHtml(msg)}<br><small>Use <b>Upload MP3/M4A</b> to add the file manually.</small>`, 'error', true);
+    return { ok: false, error: msg };
   }
 }
 
-/* Manual MP3/M4A import: user picks a file (from SUNO-Capture or any audio). */
+/* Manual MP3/M4A/WAV import: user picks a file. */
 export async function importMp3File(songId, file) {
   const ab = await file.arrayBuffer();
   const blob = new Blob([ab], { type: file.type || 'audio/mpeg' });
+  const name = file.name;
   await updateSong(songId, {
     status: 'downloaded',
     progress: 100,
     mp3Blob: blob,
-    mp3Name: file.name,
+    mp3Name: name,
     importedAt: Date.now(),
   });
-  toast(`Imported "${file.name}"`);
+  toast(`✅ Imported "${name}"`, 'success');
+  notify(`✅ <b>${escapeHtml(name)}</b> imported into library`, 'success', true);
   return db.get('songs', songId);
 }
 
 /* Trigger a real browser download of an in-library audio file. */
 export function saveAudioToDownloads(song) {
-  if (!song.mp3Blob) return;
+  if (!song.mp3Blob) { toast('No audio file to save', 'error'); return; }
   const url = URL.createObjectURL(song.mp3Blob);
   const a = document.createElement('a');
   a.href = url;
@@ -169,4 +168,9 @@ export function saveAudioToDownloads(song) {
   a.click();
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
+  toast(`⬇ Saved "${song.mp3Name}" to Downloads`, 'success');
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":"&#39;" }[c]));
 }
