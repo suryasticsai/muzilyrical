@@ -25,7 +25,13 @@ const FONTS = {
   serif: (s) => `700 ${s}px "Playfair Display", Georgia, serif`,
   hand: (s) => `700 ${s}px Caveat, cursive`,
   pop: (s) => `900 ${s}px Montserrat, system-ui, sans-serif`,
-  telugu: (s) => `700 ${s}px "Noto Sans Telugu", Poppins, system-ui, sans-serif`
+  telugu: (s) => `700 ${s}px "Noto Sans Telugu", Poppins, system-ui, sans-serif`,
+  anton: (s) => `${s}px Anton, Impact, sans-serif`,
+  oswald: (s) => `600 ${s}px Oswald, system-ui, sans-serif`,
+  raleway: (s) => `800 ${s}px Raleway, system-ui, sans-serif`,
+  lora: (s) => `700 ${s}px Lora, Georgia, serif`,
+  script: (s) => `${s}px "Great Vibes", cursive`,
+  condensed: (s) => `700 ${s}px "Roboto Condensed", system-ui, sans-serif`
 };
 
 function hash(n) { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }

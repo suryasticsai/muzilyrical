@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="css/style.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Bebas+Neue&family=Caveat:wght@700&family=Montserrat:wght@700;900&family=Noto+Sans+Telugu:wght@400;700&family=Playfair+Display:wght@700;900&family=Poppins:wght@500;700;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Baloo+2:wght@600;800&family=Bebas+Neue&family=Caveat:wght@700&family=Great+Vibes&family=Lora:wght@700&family=Montserrat:wght@700;900&family=Noto+Sans+Telugu:wght@400;700&family=Oswald:wght@600&family=Playfair+Display:wght@700;900&family=Poppins:wght@500;700;900&family=Raleway:wght@700;900&family=Roboto+Condensed:wght@700&display=swap" rel="stylesheet">
 
 <!-- PWA / favicon -->
 <link rel="icon" type="image/svg+xml" href="assets/muzilyrical-logo.svg">
@@ -268,7 +268,13 @@
             </div>
           </div>
         </div>
-        <div id="panelEdit" class="rp-panel"><div id="editBlockList" class="edit-block-list"></div></div>
+        <div id="panelEdit" class="rp-panel">
+          <div class="ctrl-row" style="margin:0 0 8px">
+            <button class="btn small primary" id="btnRetimeChars">✨ Retime by character length</button>
+            <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="autoRetimeChars" checked style="width:auto"> Auto-retime after manual edits</label>
+          </div>
+          <div id="editBlockList" class="edit-block-list"></div>
+        </div>
         <div id="panelList" class="rp-panel"></div>
         <!-- Step 2: Look (Shortwave-style) -->
         <div id="lookBlock" style="border-bottom:1px solid var(--border); padding-bottom:12px">
@@ -340,9 +346,13 @@
           <div class="row gap-8" style="margin-top:8px">
             <div><label>Font</label>
               <select id="vidFont">
-                <option value="sans" selected>Sans (standard)</option><option value="impact">Bold impact</option>
-                <option value="rounded">Rounded</option><option value="serif">Serif (emotional)</option>
-                <option value="hand">Handwritten</option><option value="pop">Pop</option><option value="telugu">Telugu (Noto Sans Telugu)</option>
+                <option value="sans" selected>Sans — Poppins</option><option value="impact">Bold impact — Bebas</option>
+                <option value="rounded">Rounded — Baloo</option><option value="serif">Serif — Playfair</option>
+                <option value="hand">Handwritten — Caveat</option><option value="pop">Pop — Montserrat</option>
+                <option value="telugu">Telugu — Noto Sans Telugu</option>
+                <option value="anton">Anton (condensed)</option><option value="oswald">Oswald</option>
+                <option value="raleway">Raleway</option><option value="lora">Lora (book serif)</option>
+                <option value="script">Script — Great Vibes</option><option value="condensed">Roboto Condensed</option>
               </select></div>
             <div><label>@handle</label><input id="vidHandle" placeholder="@yourhandle"></div>
           </div>
@@ -560,14 +570,18 @@
 <div id="notify-container" style="position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:2000;display:flex;flex-direction:column;gap:8px;pointer-events:none"></div>
 <div class="toast" id="toast"></div>
 
-<!-- Sticky mini-player: play/pause + streaming lyric text + seek + timer (no video thumb) -->
+<!-- Floating mini-player: mini-timeline on top, streaming text + controls below (drag ⠿ to park anywhere) -->
 <div id="miniPlayer">
   <span id="miniGrip" title="Drag to move player">⠿</span>
-  <button class="btn small mini-btn" id="miniPlay" aria-label="Play or pause">▶</button>
-  <div class="mini-text-wrap"><span id="miniText">—</span></div>
-  <input type="range" id="miniSeek" min="0" max="1000" value="0" aria-label="Seek (mini)">
-  <span class="seek-time" id="miniTime">0:00.00</span>
-  <button class="btn small mini-btn" id="miniClose" aria-label="Hide mini player">✕</button>
+  <div class="mini-main">
+    <div id="miniTimeline" title="Tap or drag to seek"><div id="miniTlPlayhead"></div></div>
+    <div class="mini-row">
+      <button class="btn small mini-btn" id="miniPlay" aria-label="Play or pause">▶</button>
+      <div class="mini-text-wrap"><span id="miniText">—</span></div>
+      <span class="seek-time" id="miniTime">0:00.00</span>
+      <button class="btn small mini-btn" id="miniClose" aria-label="Hide mini player">✕</button>
+    </div>
+  </div>
 </div>
 
 <!-- RAGina AI chatbot widget -->
@@ -1581,12 +1595,54 @@ function bindClipDrag(clip, line, dur) {
         }
       }
       Studio.updateLine(line.id, { start: ns, end: ne });
+      if ($('#rippleToggle')?.checked && autoRetimeChecked()) {
+        const idxAfter = Studio.lines.findIndex(x => x.id === line.id);
+        if (idxAfter >= 0) { retimeSegmentByChars(idxAfter); Studio.setLines(Studio.lines); }
+      }
     }
     else { Studio.seek(ns); Studio.play(); }
   };
   clip.addEventListener('pointerup', finish);
   clip.addEventListener('pointercancel', finish);
 }
+
+/* Character-length retiming: within a sung segment (bounded by music cues or
+   song ends), each line's duration is proportional to its character count. */
+function autoRetimeChecked() { return $('#autoRetimeChars')?.checked !== false; }
+function retimeOneSegment(i, j) {
+  const seg = Studio.lines.slice(i, j);
+  if (seg.length < 2) return;
+  const segStart = seg[0].start;
+  let segEnd = j < Studio.lines.length ? Studio.lines[j].start : seg[seg.length - 1].end;
+  const dur = tlDur();
+  if (dur) segEnd = Math.min(segEnd, dur);
+  const weights = seg.map(l => Math.max(4, (l.text || '').trim().length));
+  const totalW = weights.reduce((a, b) => a + b, 0) || 1;
+  const span = Math.max(0.2, segEnd - segStart);
+  let acc = segStart;
+  seg.forEach((l, k) => { const d = span * (weights[k] / totalW); l.start = acc; l.end = acc + d; acc = l.end; });
+  seg[seg.length - 1].end = segEnd;
+}
+function retimeSegmentByChars(fromIdx) {
+  let j = fromIdx;
+  while (j < Studio.lines.length && Studio.lines[j].kind !== 'music') j++;
+  retimeOneSegment(fromIdx, j);
+}
+$('#btnRetimeChars')?.addEventListener('click', () => {
+  if (!Studio.lines.length) { notify('⚠️ No lyric lines yet — paste lyrics and Auto-sync first.', 'warn', true); return; }
+  Studio.commitHistory();
+  let i = 0;
+  while (i < Studio.lines.length) {
+    if (Studio.lines[i].kind === 'music') { i++; continue; }
+    let j = i;
+    while (j < Studio.lines.length && Studio.lines[j].kind !== 'music') j++;
+    retimeOneSegment(i, j);
+    i = j;
+  }
+  Studio.setLines(Studio.lines);
+  Studio.saveLines();
+  notify('Retimed by character length: longer lines now get proportionally more time, neat from start to finish.', 'success', true);
+});
 
 /* Shared manual time edit (ripple + neat chain), used by Edit-lines inputs and timeline keyboard */
 function applyTimeEdit(line, field, val) {
@@ -1598,6 +1654,7 @@ function applyTimeEdit(line, field, val) {
       Studio.commitHistory();
       Studio.lines.forEach((o, j) => { if (j >= idx) { o.start = Math.max(0, o.start + delta); o.end = Math.max(o.start + 0.3, o.end + delta); } });
       Studio.neatenFrom(idx);
+      if (autoRetimeChecked()) retimeSegmentByChars(idx);
       Studio.setLines(Studio.lines);
     } else Studio.drawPreview();
     return;
@@ -1610,6 +1667,7 @@ function applyTimeEdit(line, field, val) {
     if (delta && idx >= 0) {
       Studio.lines.forEach((o, j) => { if (j > idx) { o.start = Math.max(0, o.start + delta); o.end = Math.max(o.start + 0.3, o.end + delta); } });
       Studio.neatenFrom(idx + 1);
+      if (autoRetimeChecked()) retimeSegmentByChars(idx);
       Studio.setLines(Studio.lines);
     } else { Studio.saveLines(); Studio.drawPreview(); }
     return;
@@ -1670,7 +1728,7 @@ function renderEditBlocks(lines, activeIdx) {
   if (!lines.length) { box.innerHTML = '<div class="hint">No lines yet. Paste lyrics in Text &amp; lyrics, then Auto-sync.</div>'; return; }
   const sorted = [...lines].sort((a, b) => a.start - b.start);
   if (!box.dataset.headed) {
-    box.innerHTML = '<div class="hint list-hint">To change the order, drag a line by its number or use ▲ ▼. The times stay in place; the lines move.</div><div class="list-head"><span>#</span><span>Text</span><span>Start</span><span>End</span><span>Play</span></div>';
+    box.innerHTML = '<div class="hint list-hint">To change the order, drag a line by its number or use ▲ ▼. The times stay in place; the lines move.</div><div class="list-head"><span>#</span><span>Text</span><span>Start</span><span>End</span><span>Play</span><span></span></div>';
     box.dataset.headed = '1';
   }
   box.querySelectorAll('.edit-block-row').forEach(el => el.remove());
@@ -1679,7 +1737,7 @@ function renderEditBlocks(lines, activeIdx) {
     const row = document.createElement('div');
     row.className = 'edit-block-row' + (b.id === window.__selectedLineId__ ? ' selected' : '') + (displayIndex === activeIdx ? ' active' : '');
     row.dataset.id = b.id;
-    row.innerHTML = `<div class="move-cell"><button type="button" class="move-btn" data-move="-1" title="Move up" aria-label="Move line ${n} up"${displayIndex === 0 ? ' disabled' : ''}>▲</button><strong class="move-grip" title="Drag to move this line">${n}</strong><button type="button" class="move-btn" data-move="1" title="Move down" aria-label="Move line ${n} down"${displayIndex === sorted.length - 1 ? ' disabled' : ''}>▼</button></div><textarea aria-label="Text of line ${n}">${escapeHtml(b.text)}</textarea><input class="edit-start" type="text" inputmode="decimal" autocomplete="off" aria-label="Start time of line ${n}" value="${fmtClock(b.start)}"><input class="edit-end" type="text" inputmode="decimal" autocomplete="off" aria-label="End time of line ${n}" value="${fmtClock(b.end)}"><button type="button" class="btn small edit-play col-play" data-id="${b.id}" title="Play from here" aria-label="Play line ${n}">▶</button>`;
+    row.innerHTML = `<div class="move-cell"><button type="button" class="move-btn" data-move="-1" title="Move up" aria-label="Move line ${n} up"${displayIndex === 0 ? ' disabled' : ''}>▲</button><strong class="move-grip" title="Drag to move this line">${n}</strong><button type="button" class="move-btn" data-move="1" title="Move down" aria-label="Move line ${n} down"${displayIndex === sorted.length - 1 ? ' disabled' : ''}>▼</button></div><textarea aria-label="Text of line ${n}">${escapeHtml(b.text)}</textarea><input class="edit-start" type="text" inputmode="decimal" autocomplete="off" aria-label="Start time of line ${n}" value="${fmtClock(b.start)}"><input class="edit-end" type="text" inputmode="decimal" autocomplete="off" aria-label="End time of line ${n}" value="${fmtClock(b.end)}"><button type="button" class="btn small edit-play col-play" data-id="${b.id}" title="Play from here" aria-label="Play line ${n}">▶</button><button type="button" class="btn small danger edit-del" data-id="${b.id}" title="Delete line" aria-label="Delete line ${n}">✕</button>`;
     const [textInput, startInput, endInput] = row.querySelectorAll('textarea, input');
     row.addEventListener('click', (ev) => {
       if (ev.target.closest('textarea, input, button, .move-grip')) return;
@@ -1696,6 +1754,14 @@ function renderEditBlocks(lines, activeIdx) {
       selectLine(b.id);
       Studio.seek(b.start);
       Studio.play();
+    });
+    const delBtn = row.querySelector('.edit-del');
+    if (delBtn) delBtn.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      const wasSelected = window.__selectedLineId__ === b.id;
+      Studio.removeLine(b.id);
+      if (wasSelected) selectLine(null);
+      notify('Line deleted. Undo (Ctrl+Z) brings it back.', 'info', true);
     });
     textInput.addEventListener('focus', () => selectLine(b.id));
     textInput.addEventListener('input', () => {
@@ -1745,11 +1811,46 @@ function renderAllLinesCards(lines, activeIdx) {
   });
 }
 
+/* Mini-player timeline strip (top of the floating bar): tap/drag to seek */
+function renderMiniTimeline() {
+  const box = $('#miniTimeline');
+  if (!box) return;
+  const ph = $('#miniTlPlayhead');
+  box.querySelectorAll('.mini-clip').forEach(el => el.remove());
+  const dur = tlDur();
+  if (dur) {
+    [...Studio.lines].sort((a, b) => a.start - b.start).forEach(l => {
+      const c = document.createElement('div');
+      c.className = 'mini-clip' + (l.kind === 'music' ? ' music' : '');
+      c.dataset.id = l.id;
+      c.style.left = `${(l.start / dur) * 100}%`;
+      c.style.width = `${Math.max(1, ((l.end - l.start) / dur) * 100)}%`;
+      c.title = `${fmtClock(l.start)}–${fmtClock(l.end)} ${l.text}`;
+      box.appendChild(c);
+    });
+  }
+  if (ph) box.appendChild(ph);
+}
+{
+  const mt = $('#miniTimeline');
+  let miniScrub = false;
+  const seekEv = (e) => {
+    const r = mt.getBoundingClientRect(); const dur = tlDur();
+    if (!r.width || !dur) return;
+    Studio.seek(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * dur);
+  };
+  mt?.addEventListener('pointerdown', (e) => { miniScrub = true; try { mt.setPointerCapture(e.pointerId); } catch (_) {} seekEv(e); });
+  mt?.addEventListener('pointermove', (e) => { if (miniScrub) seekEv(e); });
+  mt?.addEventListener('pointerup', () => { miniScrub = false; });
+  mt?.addEventListener('pointercancel', () => { miniScrub = false; });
+}
+
 /* Master line-list renderer: Edit table + All-lines cards + timeline (keeps old call sites working) */
 function renderLyricEditorByLines(lines, activeIdx) {
   renderEditBlocks(lines, activeIdx);
   renderAllLinesCards(lines, activeIdx);
   renderSyncTimeline(lines);
+  renderMiniTimeline();
   if (typeof syncLyricPosSliders === 'function') syncLyricPosSliders();
 }
 
@@ -2063,6 +2164,7 @@ $('#btnSetFirstLine')?.addEventListener('click', async () => {
     else { l.start = Math.max(0, l.start + delta); l.end = Math.max(l.start + 0.3, l.end + delta); }
   });
   Studio.neatenFrom(firstIdx);
+  if (autoRetimeChecked()) retimeSegmentByChars(firstIdx);
   Studio.setLines(lines);
   const song = songs.find(s => s.id === currentSongId);
   if (song) await updateSong(song.id, { lines }).catch(() => {});
@@ -2098,6 +2200,7 @@ $('#btnRaginaTiming')?.addEventListener('click', async () => {
     else { l.start = Math.max(0, l.start + delta); l.end = Math.max(l.start + 0.3, l.end + delta); }
   });
   Studio.neatenFrom(Studio.lines.indexOf(firstLyric));
+  if (autoRetimeChecked()) retimeSegmentByChars(Studio.lines.indexOf(firstLyric));
   Studio.setLines(Studio.lines);
   await updateSong(song.id, { lines: Studio.lines }).catch(() => {});
   const vi = $('#voiceInfo');
@@ -2298,6 +2401,8 @@ Studio.onTimeUpdate = (ct) => {
   const pht = $('#syncPlayheadTime');
   if (pht && Studio.duration) { pht.style.left = `${Math.min(96, Math.max(4, (ct / Studio.duration) * 100))}%`; pht.textContent = fmtClock(ct); }
   const tc = $('#timecode'); if (tc) tc.textContent = fmtClock(ct);
+  const mph = $('#miniTlPlayhead');
+  if (mph && Studio.duration) mph.style.left = `${(ct / Studio.duration) * 100}%`;
   const wp = $('#wavePlayhead');
   if (wp && Studio.duration) wp.style.left = `${(ct / Studio.duration) * 100}%`;
   if (!seekScrubbing && Studio.duration) {
@@ -2329,6 +2434,7 @@ Studio.onTimeUpdate = (ct) => {
         const wrap = mtx.parentElement;
         if (wrap && mtx.scrollWidth > wrap.clientWidth + 8) mtx.classList.add('scrolling');
       }
+      document.querySelectorAll('.mini-clip').forEach(c => c.classList.toggle('active', act >= 0 && Studio.lines[act] && c.dataset.id === Studio.lines[act].id));
     }
     if (act >= 0 && Studio.lines[act]) {
       document.querySelector(`.block[data-id="${Studio.lines[act].id}"]`)?.scrollIntoView({ block: 'nearest' });
@@ -2533,8 +2639,9 @@ $('#miniSeek')?.addEventListener('input', (e) => {
     const dx = e.clientX - r.left, dy = e.clientY - r.top;
     bar.style.maxWidth = '560px';
     const move = (ev) => {
-      const x = Math.max(4, Math.min(window.innerWidth - r.width - 4, ev.clientX - dx));
-      const y = Math.max(4, Math.min(window.innerHeight - r.height - 4, ev.clientY - dy));
+      const r = bar.getBoundingClientRect(); // fresh size every move (bar width can change)
+      const x = Math.max(4, Math.min(Math.max(4, window.innerWidth - r.width - 4), ev.clientX - dx));
+      const y = Math.max(4, Math.min(Math.max(4, window.innerHeight - r.height - 4), ev.clientY - dy));
       bar.style.left = x + 'px'; bar.style.top = y + 'px';
       bar.style.bottom = 'auto'; bar.style.right = 'auto';
     };
@@ -2545,6 +2652,14 @@ $('#miniSeek')?.addEventListener('input', (e) => {
     };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
+  });
+  // Keep the parked player fully on-screen after rotation/resize
+  window.addEventListener('resize', () => {
+    if (!bar || !bar.style.left) return;
+    const r = bar.getBoundingClientRect();
+    const x = Math.max(4, Math.min(Math.max(4, window.innerWidth - r.width - 4), parseInt(bar.style.left, 10) || 4));
+    const y = Math.max(4, Math.min(Math.max(4, window.innerHeight - r.height - 4), parseInt(bar.style.top, 10) || 4));
+    bar.style.left = x + 'px'; bar.style.top = y + 'px';
   });
 }
 {
