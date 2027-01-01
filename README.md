@@ -1,6 +1,6 @@
 <p align="center">
   <a href="https://github.com/suryasticsai/muzilyrical">
-    <img src="https://raw.githubusercontent.com/suryasticsai/muzilyrical/main/assets/muzilyrical-logo.svg" alt="Muzilyrical logo" width="96"/>
+    <img src="https://raw.githubusercontent.com/suryasticsai/muzilyrical/main/assets/muzilyrical-logo.png" alt="Muzilyrical logo" width="96"/>
   </a>
 </p>
 

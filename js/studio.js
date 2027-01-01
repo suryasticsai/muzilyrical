@@ -64,8 +64,9 @@ export const Studio = {
       this.seek((x / rect.width) * this.duration);
     });
 
-    // Kinemaster-style: drag the selected lyric on the preview to reposition it (dx, dy fractions)
-    this.canvas.style.touchAction = 'none';
+    // Kinemaster-style: drag the selected lyric on the preview to reposition it (dx, dy fractions).
+    // touch-action stays pan-y (page scroll works) until a line is selected.
+    this.canvas.style.touchAction = 'pan-y';
     let telopDrag = null;
     const telopPos = (e) => {
       const r = this.canvas.getBoundingClientRect();
@@ -230,6 +231,7 @@ export const Studio = {
   selectedLineId: null,
   setSelectedLine(id) {
     this.selectedLineId = id;
+    this.canvas.style.touchAction = id ? 'none' : 'pan-y';
     this.drawPreview();
   },
   setSettings(patch) {

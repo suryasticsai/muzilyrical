@@ -9,6 +9,12 @@
   "orientation": "portrait",
   "icons": [
     {
+      "src": "assets/muzilyrical-logo.png",
+      "sizes": "1855x1462",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
       "src": "assets/muzilyrical-logo.svg",
       "sizes": "any",
       "type": "image/svg+xml",

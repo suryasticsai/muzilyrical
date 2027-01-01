@@ -12,7 +12,8 @@
 
 <!-- PWA / favicon -->
 <link rel="icon" type="image/svg+xml" href="assets/muzilyrical-logo.svg">
-<link rel="apple-touch-icon" href="assets/muzilyrical-logo.svg">
+<link rel="icon" type="image/png" href="assets/muzilyrical-logo.png">
+<link rel="apple-touch-icon" href="assets/muzilyrical-logo.png">
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#7c5cff">
 <meta name="mobile-web-app-capable" content="yes">
@@ -45,11 +46,12 @@
 <header class="app-header">
   <div class="header-inner">
     <div class="brand">
-      <img class="brand-logo" src="assets/muzilyrical-logo.svg" alt="Muzilyrical logo">
+      <img class="brand-logo" src="assets/muzilyrical-logo.png" alt="Muzilyrical logo">
       <span>Muzilyrical</span>
       <span class="tagline">· Audio Video Lyrical Studio</span>
     </div>
     <div class="small" id="appStatus">Library ready</div>
+    <button class="btn small" id="btnInstall" style="display:none">Install app</button>
   </div>
 </header>
 
@@ -66,6 +68,27 @@
   <!-- ============ TAB 1: INBOX ============ -->
   <section class="tabpanel active" id="tab-inbox">
     <h2>Inbox <em>paste Suno links · upload MP3s · auto-organized library · convert lyrics</em></h2>
+
+    <!-- Simple first-run wizard (mobile-app style) -->
+    <div class="section" id="homeWizard">
+      <div class="section-title">Create a project</div>
+      <div class="wiz-steps"><span class="wiz-step on">1 · Song</span><span class="wiz-step" id="wizStep2">2 · Lyrics</span><span class="wiz-step">3 · Studio</span><span class="wiz-step">4 · Export</span></div>
+      <label>Suno link</label>
+      <input id="wizLink" type="url" inputmode="url" placeholder="Paste Suno song link…">
+      <div class="ctrl-row" style="margin-top:8px">
+        <button class="btn primary wiz-btn" id="btnWizFetch">Fetch song</button>
+        <button class="btn wiz-btn" id="btnWizUpload">Upload MP3/M4A</button>
+      </div>
+      <div class="wiz-prog" id="wizProgWrap" style="display:none"><div class="wiz-prog-bar" id="wizBar"></div><span id="wizProgText"></span></div>
+      <label style="margin-top:12px">Lyrics — paste text or load a .txt / .lrc file</label>
+      <textarea id="wizLyrics" rows="4" placeholder="Paste lyrics here, or tap Load lyrics file below (optional — Studio can auto-sync from the link too)"></textarea>
+      <div class="ctrl-row" style="margin-top:8px">
+        <button class="btn wiz-btn" id="btnWizLyricsFile">Load lyrics file (.txt/.lrc)</button>
+        <input type="file" id="wizLyricsInput" accept=".txt,.lrc,.srt,text/plain" style="display:none">
+      </div>
+      <button class="btn primary full wiz-btn" id="btnWizOpenStudio" style="margin-top:10px" disabled>Open in Studio →</button>
+      <p class="small hint">Fetched songs appear as cards in Library below at 100%. Opening in Studio auto-syncs the lyrics to the voice.</p>
+    </div>
 
     <!-- Config (auto-created on first visit — edits auto-save) -->
     <div class="section">
@@ -460,7 +483,7 @@
 <footer class="app-footer">
   <div class="footer-inner">
     <div class="footer-top">
-      <img class="footer-logo" src="assets/muzilyrical-logo.svg" alt="Muzilyrical logo">
+      <img class="footer-logo" src="assets/muzilyrical-logo.png" alt="Muzilyrical logo">
       <div class="footer-maker">
         <div class="footer-name">Muzilyrical</div>
         <div class="footer-title">Audio Video Lyrical Studio</div>
@@ -760,15 +783,28 @@ $('#btnUploadMp3').addEventListener('click', () => {
 $('#mp3FileInput').addEventListener('change', async (e) => {
   const files = Array.from(e.target.files || []);
   if (!files.length) return;
+  let last = null;
   for (const file of files) {
     const title = file.name.replace(/\.[^/.]+$/, '');
-    const existing = songs.find(s => s.title === title);
-    if (existing) continue;
-    await addSong({ uuid: 'upload_' + Date.now() + '_' + Math.random().toString(36).slice(2,5), title, author: config.author, status: 'pending', source: 'upload' });
+    let song = songs.find(s => s.title === title && s.status === 'downloaded');
+    if (!song) {
+      song = await addSong({ uuid: 'upload_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5), title, author: config.author, status: 'pending', source: 'upload' });
+    }
+    await importMp3File(song.id, file); // actually stores the audio — ready immediately
+    last = song;
   }
   songs = await loadSongs();
   renderSongs();
-  toast(`Added ${files.length} upload(s) — use Upload/Import MP3 on each to select the file`);
+  refreshStudioSelect();
+  if (last) {
+    currentSongId = last.id;
+    window.__wizSongId__ = last.id;
+    const openBtn = $('#btnWizOpenStudio'); if (openBtn) openBtn.disabled = false;
+    $('#wizStep2')?.classList.add('on');
+    const wrap = $('#wizProgWrap');
+    if (wrap) { wrap.style.display = 'block'; $('#wizBar').style.width = '100%'; $('#wizProgText').textContent = 'Uploaded ✓ 100%'; }
+  }
+  notify(`Imported ${files.length} file(s) — tap Open in Studio.`, 'success', true);
 });
 
 /* ---------- config ---------- */
@@ -976,6 +1012,91 @@ $('#btnDeleteDraft')?.addEventListener('click', async () => {
   await deleteDraft(id);
   await refreshDraftList();
   notify(`Draft “${d.name}” deleted.`, 'success', true);
+});
+
+/* ---------- Create-project wizard (step 1: link or upload, step 2: lyrics, step 3: Studio) ---------- */
+let wizParsedLines = null;
+function wizSetProgress(pct, text) {
+  const wrap = $('#wizProgWrap');
+  if (wrap) wrap.style.display = 'block';
+  const bar = $('#wizBar'); if (bar) bar.style.width = pct + '%';
+  const tx = $('#wizProgText'); if (tx) tx.textContent = text || (pct + '%');
+}
+$('#btnWizUpload')?.addEventListener('click', () => $('#mp3FileInput').click());
+$('#btnWizFetch')?.addEventListener('click', async () => {
+  const found = extractSongUuids($('#wizLink').value);
+  const uuid = found.length ? found[0].uuid : null;
+  if (!uuid) { notify('⚠️ Paste a Suno song link first (suno.com/song/…).', 'warn', true); return; }
+  let song = songs.find(s => s.uuid === uuid);
+  wizSetProgress(3, 'Fetching… 3%');
+  if (!song) {
+    song = await addSong({ uuid, title: 'Untitled', author: config.author, status: 'pending', source: 'wizard' });
+    songs = await loadSongs(); renderSongs();
+  }
+  if (song.status !== 'downloaded') {
+    const res = await downloadSong(song, (p) => wizSetProgress(Math.round(p * 0.95) + 3, 'Downloading… ' + p + '%'));
+    songs = await loadSongs(); renderSongs(); refreshStudioSelect();
+    if (!res.ok) {
+      wizSetProgress(0, 'Failed — try Upload MP3');
+      notify('❌ Could not fetch that link in-browser (Suno blocks it). Use <b>Upload MP3/M4A</b>, or the repo-library loader after running Actions → Fetch song metadata.', 'error', true);
+      return;
+    }
+    song = songs.find(s => s.id === song.id) || song;
+  }
+  currentSongId = song.id;
+  window.__wizSongId__ = song.id;
+  wizSetProgress(100, 'Ready ✓ 100%');
+  $('#wizStep2')?.classList.add('on');
+  const openBtn = $('#btnWizOpenStudio'); if (openBtn) openBtn.disabled = false;
+  if (song.lyricsRaw && !$('#wizLyrics').value) $('#wizLyrics').value = song.lyricsRaw;
+  notify('Song ready — add lyrics below (optional), then Open in Studio.', 'success', true);
+});
+$('#btnWizLyricsFile')?.addEventListener('click', () => $('#wizLyricsInput').click());
+$('#wizLyricsInput')?.addEventListener('change', async (e) => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const text = await f.text();
+  if (/\.lrc$/i.test(f.name)) {
+    const parsed = parseLrcText(text, 0);
+    if (parsed.length) {
+      wizParsedLines = parsed;
+      $('#wizLyrics').value = parsed.map(l => l.text).join('\n');
+      notify(`Loaded .lrc with ${parsed.length} timed lines — timings carry into Studio.`, 'success', true);
+      return;
+    }
+  }
+  wizParsedLines = null;
+  $('#wizLyrics').value = text;
+  notify('Lyrics file loaded.', 'success', true);
+});
+$('#btnWizOpenStudio')?.addEventListener('click', async () => {
+  const song = songs.find(s => s.id === (window.__wizSongId__ || currentSongId));
+  if (!song) { notify('⚠️ Fetch a link or upload an MP3 first.', 'warn', true); return; }
+  const txt = $('#wizLyrics').value;
+  if (txt.trim() || wizParsedLines) {
+    const patch = { lyricsRaw: txt };
+    if (wizParsedLines && wizParsedLines.length) patch.lines = wizParsedLines;
+    await updateSong(song.id, patch).catch(() => {});
+    songs = await loadSongs();
+    wizParsedLines = null;
+  }
+  await openSongInStudio(song.id);
+});
+
+/* PWA install prompt (mobile-app feel) */
+let deferredInstall = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredInstall = e;
+  const b = $('#btnInstall');
+  if (b) b.style.display = 'inline-flex';
+});
+$('#btnInstall')?.addEventListener('click', async () => {
+  if (!deferredInstall) return;
+  deferredInstall.prompt();
+  await deferredInstall.userChoice.catch(() => {});
+  deferredInstall = null;
+  $('#btnInstall').style.display = 'none';
 });
 
 /* ---------- parse links ---------- */
@@ -1947,7 +2068,7 @@ $('#btnExportRecord').addEventListener('click', async () => {
     Exporter.currentLines = lines;
     const res = await Exporter.start({ song, lines, aspect, quality, coverBlob: cover, length, fade, settings: readVideoSettings() });
     exportBlob = res.blob;
-    exportName = `${safeName(song.title || 'song')}_${aspect}_${quality}.${res.ext || 'webm'}`;
+    exportName = `${safeName(song.title || 'song')}_${safeName($('#vidArtist')?.value.trim() || config.author || 'artist')}_${aspect}_${quality}.${res.ext || 'webm'}`;
     const commitBtn = $('#btnCommitVideo'); if (commitBtn) commitBtn.disabled = false;
     if (res.ext === 'webm') {
       notify('⚠️ MP4 recording is not supported in this browser, so this export is <b>WebM</b> (YouTube/Shorts accept it; convert for Instagram if needed).', 'warn', true);
