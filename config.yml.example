@@ -1,0 +1,26 @@
+# Muzilyrical configuration
+# Copy this file to config.yml and edit Author / Label.
+# Downloaded songs are organized as:
+#   Library/{author} — {label}/{song title}/{song.mp3, lyrics.lrc, lyrics.srt, lyrics.txt, cover.jpg}
+
+app:
+  name: Muzilyrical
+  version: "1.0.0"
+
+# The music label name to tag every download with (added by you here)
+label: "My Label"
+
+# Author / artist name used for folder names and video metadata
+author: "Author Name"
+
+# Where the virtual library lives inside the app (IndexedDB)
+libraryFolder: "Music Library"
+
+# Default export aspect ratio: 16:9 | 9:16 | 1:1
+defaultAspect: "9:16"
+
+# Default export length: full | 15 | 30 | 60 (seconds)
+defaultExportLength: "full"
+
+# Fade in/out seconds at the start/end of exported videos
+fadeSeconds: 1

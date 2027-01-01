@@ -1,0 +1,578 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Muzilyrical — Audio Video Lyrical Studio</title>
+<meta name="description" content="Paste Suno links, download MP3s, convert lyrics to LRC/SRT/TXT, and export lyrical videos for YouTube, Shorts and Instagram.">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<header class="app-header">
+  <div class="header-inner">
+    <div class="brand">
+      <div class="dot"></div>
+      <span>Muzilyrical</span>
+      <span class="tagline">· Audio Video Lyrical Studio</span>
+    </div>
+    <div class="small" id="appStatus">Library ready</div>
+  </div>
+</header>
+
+<nav class="tabs">
+  <div class="tablist">
+    <button class="tab active" data-tab="inbox">1 · Inbox</button>
+    <button class="tab" data-tab="studio">2 · Studio</button>
+    <button class="tab" data-tab="export">3 · Export</button>
+  </div>
+</nav>
+
+<main>
+  <!-- ============ TAB 1: INBOX ============ -->
+  <section class="tabpanel active" id="tab-inbox">
+    <h2>Inbox <em>paste Suno links · configure label · download MP3s · convert lyrics</em></h2>
+
+    <div class="section">
+      <div class="section-title">Music Label &amp; Author (config.yml)</div>
+      <p class="small hint">Edits are saved to your browser. This is what names your download folders and video metadata.</p>
+      <textarea id="configYml" rows="6" placeholder="# config.yml …"></textarea>
+      <div class="row gap-8" style="margin-top:10px">
+        <button class="btn" id="btnLoadExample">Load example</button>
+        <button class="btn primary" id="btnSaveConfig">Save config.yml</button>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Paste Suno links</div>
+      <p class="small hint">Paste one or many links like <code>https://suno.com/song/8-4-4-4-12</code>, one per line. Bare song UUIDs work too.</p>
+      <textarea id="pasteLinks" rows="4" placeholder="https://suno.com/song/…&#10;https://suno.com/song/…"></textarea>
+      <div style="margin-top:8px">
+        <button class="btn primary" id="btnParseLinks">Paste &amp; parse links</button>
+      </div>
+      <p class="small hint">⚠️ Direct MP3 download from Suno's CDN is blocked by browser CORS in a normal web page. If a song shows "blocked", click <b>Import MP3</b> and select the file you saved with the <a href="https://github.com/lipeng0820/SUNO-Capture" target="_blank" rel="noopener">SUNO-Capture</a> extension — then the rest of the studio works normally.</p>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Library</div>
+      <div id="songList" class="song-list">
+        <div class="empty">No songs yet. Paste links above or import MP3s into individual entries.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ TAB 2: STUDIO ============ -->
+  <section class="tabpanel" id="tab-studio">
+    <h2>Studio <em>adjust lyrics to MP3 · pick video size · design album art</em></h2>
+
+    <div class="section">
+      <div class="section-title">Song</div>
+      <div class="row gap-8" style="align-items:end">
+        <div>
+          <label>Library song</label>
+          <select id="studioSong"></select>
+        </div>
+        <button class="btn primary" id="btnLoadStudioSong">Load into studio</button>
+        <label style="margin-left:auto">Aspect</label>
+        <div style="display:flex;gap:6px">
+          <button class="btn aspect-btn active" data-ratio="16:9">16:9 YouTube</button>
+          <button class="btn aspect-btn" data-ratio="9:16">9:16 Shorts / Reels</button>
+          <button class="btn aspect-btn" data-ratio="1:1">1:1 Square</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="studio-grid">
+      <div class="section" style="padding:0; display:flex; flex-direction:column; gap:10px">
+        <div class="preview-wrap" id="previewWrap" style="--r:16/9">
+          <canvas id="stage"></canvas>
+          <div id="playhead"></div>
+          <div class="stage-aspect" id="stageAspect">16:9</div>
+        </div>
+        <div class="playback">
+          <button class="btn" id="btnPlay">▶ Play</button>
+          <button class="btn" id="btnPause">⏸ Pause</button>
+          <button class="btn" id="btnStop">⏹ Stop</button>
+          <span class="timechip" id="timeChip">0:00 / 0:00</span>
+        </div>
+        <div class="wave-wrap">
+          <canvas id="waveCanvas"></canvas>
+        </div>
+        <div class="ctrl-row">
+          <button class="btn" id="btnCaptureTime">⏺ Set line time from playhead</button>
+        </div>
+      </div>
+
+      <div class="section" style="display:flex;flex-direction:column;gap:10px">
+        <div class="lyrics-editor">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+            <span class="section-title">Lyrics timing</span>
+            <button class="btn small" id="btnAddLine">+ Add line</button>
+          </div>
+          <div id="lyricLines"></div>
+          <p class="small hint">Paste lyrics first in Inbox, then drag-adjust when each line appears while the song plays.</p>
+        </div>
+
+        <div style="border-top:1px solid var(--border); padding-top:10px">
+          <div class="section-title">Album art</div>
+          <div class="row gap-8">
+            <div><label>Genre</label><input id="artGenre" placeholder="e.g. K-pop, lo-fi"></div>
+            <div><label>Mood</label><input id="artMood" placeholder="e.g. dreamy"></div>
+            <div><label>Style</label><input id="artStyle" placeholder="e.g. cyberpunk"></div>
+          </div>
+          <input id="artExtra" placeholder="Extra direction (optional)" style="margin-top:8px">
+          <div class="row gap-8" style="margin-top:8px">
+            <button class="btn" id="btnGenPrompt">Generate prompt</button>
+            <button class="btn small" id="btnCopyPrompt">Copy</button>
+          </div>
+          <div class="art-prompt" id="albumArtPrompt"></div>
+          <div class="cover-drop" id="coverDrop">
+            <p>Choose cover image (jpg/png)</p>
+            <input type="file" id="coverInput" accept="image/*" style="display:none">
+            <img id="coverPreview" class="cover-preview" style="display:none">
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ TAB 3: EXPORT ============ -->
+  <section class="tabpanel" id="tab-export">
+    <h2>Export <em>render video + copy YouTube title, description, tags</em></h2>
+
+    <div class="section">
+      <div class="section-title">Export settings</div>
+      <div class="row gap-8">
+        <div>
+          <label>Length</label>
+          <select id="expLength">
+            <option value="full">Full song</option>
+            <option value="15">15 seconds</option>
+            <option value="30">30 seconds</option>
+            <option value="60">60 seconds</option>
+          </select>
+        </div>
+        <div>
+          <label>Size</label>
+          <select id="expAspect">
+            <option value="9:16">9:16 Shorts / Reels</option>
+            <option value="16:9">16:9 YouTube</option>
+            <option value="1:1">1:1 Square</option>
+          </select>
+        </div>
+        <div>
+          <label>Fade (sec)</label>
+          <input id="expFade" type="number" value="1" min="0" max="10" step="0.5" style="width:70px">
+        </div>
+      </div>
+      <div class="ctrl-row" style="margin-top:10px">
+        <button class="btn primary" id="btnExportRecord">● Record video</button>
+        <button class="btn danger" id="btnExportStop" disabled>■ Stop</button>
+        <span id="expProgressText" class="small" style="margin-left:auto"></span>
+      </div>
+      <div id="expProgress" style="height:6px;background:#1c1f2a;border:1px solid var(--border);border-radius:4px;overflow:hidden;margin-top:6px;display:none">
+        <div id="expProgressBar" style="width:0%;height:100%;background:var(--accent)"></div>
+      </div>
+      <button class="btn primary" id="btnExportDownload" style="display:none;margin-top:10px">⬇ Download video</button>
+    </div>
+
+    <div class="section meta-card">
+      <div class="section-title">YouTube Studio kit</div>
+      <label>Title</label>
+      <input id="ytTitle" placeholder="Song Title — Artist">
+      <label>Description</label>
+      <textarea id="ytDescription" rows="6"></textarea>
+      <label>Tags (comma separated)</label>
+      <input id="ytTags" placeholder="music, lyrics, new song">
+      <div class="row gap-8" style="margin-top:10px">
+        <button class="btn" id="btnCopyTitle">Copy title</button>
+        <button class="btn" id="btnCopyDesc">Copy description</button>
+        <button class="btn" id="btnCopyTags">Copy tags</button>
+      </div>
+      <div id="ytHashtags" class="tags" style="margin-top:8px"></div>
+    </div>
+  </section>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script type="module">
+import { loadConfig, saveConfig, songFolder, addSong, updateSong, loadSongs, removeSong, db } from './js/config.js';
+import { extractSongUuids } from './js/links.js';
+import { downloadSong, importMp3File, saveMp3ToDownloads, setToast } from './js/download.js';
+import { cleanLyrics, toLrc, toSrt, toTxt, downloadText, autoSpaceLines } from './js/lyrics.js';
+import { Studio } from './js/studio.js';
+import { Exporter } from './js/export.js';
+import { generatePrompt, randomPrompt, downloadPrompt } from './js/albumart.js';
+
+const $ = s => document.querySelector(s);
+const toastEl = $('#toast');
+function toast(msg){ toastEl.textContent = msg; toastEl.classList.add('show'); setTimeout(()=>toastEl.classList.remove('show'), 2200); }
+setToast(toast);
+
+/* ---------- state ---------- */
+let config = {};
+let songs = [];
+let currentSongId = null;
+
+/* ---------- inbox render ---------- */
+function renderSongs() {
+  const list = $('#songList');
+  if (!songs.length) { list.innerHTML = '<div class="empty">No songs yet. Paste links above or import MP3s into individual entries.</div>'; return; }
+  list.innerHTML = songs.map(s => songCardHtml(s)).join('');
+  bindSongCards();
+}
+
+function songCardHtml(s) {
+  const statusCls = { pending:'info', downloading:'info', downloaded:'ok', blocked:'err', imported:'ok' }[s.status] || 'info';
+  const statusTxt = { pending:'Pending', downloading:'Downloading…', downloaded:'Downloaded', blocked:'Blocked (CORS)', imported:'Imported' }[s.status] || s.status;
+  const hasMp3 = s.status === 'downloaded' ? '' : `
+    <div class="row gap-8" style="margin-top:8px">
+      <button class="btn small btn-download" data-id="${s.id}">Download MP3</button>
+      <button class="btn small btn-import" data-id="${s.id}">Import MP3 file…</button>
+    </div>`;
+  return `
+    <div class="song-card" data-id="${s.id}">
+      <div class="song-id">${s.uuid}</div>
+      <div class="song-meta">
+        <div style="font-weight:700">${escapeHtml(s.title || 'Untitled')}</div>
+        <div class="muted">${escapeHtml(s.author || config.author)} — ${escapeHtml(config.label)} · ${songFolder(s, config)}</div>
+      </div>
+      <div class="song-actions">
+        <span class="status ${statusCls}">${statusTxt}</span>
+        ${hasMp3}
+        ${s.status === 'downloaded' ? `<button class="btn small btn-save" data-id="${s.id}">Save MP3…</button>` : ''}
+      </div>
+    </div>
+    <div class="song-lyrics" id="lyrics-${s.id}" style="display:none;margin-top:10px;padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--surface-2)">
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px">
+        <label style="margin:0;font-size:0.8rem">Lyrics</label>
+        <button class="btn small" data-id="${s.id}" id="btnClean-${s.id}">Clean lyrics</button>
+        <button class="btn small" data-id="${s.id}" id="btnAuto-${s.id}">Auto-timing</button>
+        <button class="btn small" data-fmt="lrc" data-id="${s.id}" class="btn-fmt">.lrc</button>
+        <button class="btn small" data-fmt="srt" data-id="${s.id}" class="btn-fmt">.srt</button>
+        <button class="btn small" data-fmt="txt" data-id="${s.id}" class="btn-fmt">.txt</button>
+      </div>
+      <textarea id="lyricText-${s.id}" rows="4" class="song-lyric-text" placeholder="Paste raw lyrics here…"></textarea>
+    </div>`;
+}
+function bindSongCards() {
+  songs.forEach(s => {
+    const root = $(`.song-card[data-id="${s.id}"]`);
+    const lyricBox = $(`#lyrics-${s.id}`);
+    if (!root) return;
+    root.querySelector('.btn-download')?.addEventListener('click', () => handleDownload(s));
+    root.querySelector('.btn-import')?.addEventListener('click', () => handleImport(s));
+    root.querySelector('.btn-save')?.addEventListener('click', () => saveMp3ToDownloads(s));
+    root.querySelector('.song-id')?.addEventListener('click', () => {
+      lyricBox.style.display = lyricBox.style.display === 'none' ? 'block' : 'none';
+    });
+    root.querySelector(`#btnClean-${s.id}`)?.addEventListener('click', () => {
+      const ta = $(`#lyricText-${s.id}`);
+      ta.value = cleanLyrics(ta.value).join('\n');
+    });
+    root.querySelector(`#btnAuto-${s.id}`)?.addEventListener('click', () => {
+      const ta = $(`#lyricText-${s.id}`);
+      const texts = ta.value.split(/\r?\n/).filter(l => l.trim());
+      const lines = autoSpaceLines(texts, s.duration || 180);
+      ta.value = lines.map(l => `${l.text}`).join('\n');
+      await updateSong(s.id, { lines });
+      window.__lyricLines__ = window.__lyricLines__ || {};
+      window.__lyricLines__[s.id] = lines;
+      toast('Auto-timed lines saved');
+    });
+    ['lrc','srt','txt'].forEach(fmt => {
+      root.querySelector(`.btn-fmt[data-fmt="${fmt}"][data-id="${s.id}"]`)?.addEventListener('click', () => {
+        const ta = $(`#lyricText-${s.id}`);
+        const lines = ta.value.split(/\r?\n/).map((t,i)=>({text:t, start:i*5, end:(i+1)*5}));
+        const blobMap = { lrc: toLrc(lines), srt: toSrt(lines), txt: toTxt(lines) };
+        downloadText(`${safeName(s.title || s.uuid)}.${fmt}`, blobMap[fmt]);
+        toast(`Downloaded .${fmt}`);
+      });
+    });
+  });
+}
+
+async function handleDownload(song) {
+  const res = await downloadSong(song);
+  if (res.ok) { songs = await loadSongs(); renderSongs(); }
+}
+async function handleImport(song) {
+  const input = document.createElement('input');
+  input.type = 'file'; input.accept = 'audio/*';
+  input.onchange = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const updated = await importMp3File(song.id, file);
+    const idx = songs.findIndex(s => s.id === song.id);
+    if (idx !== -1) songs[idx] = updated;
+    renderSongs();
+  };
+  input.click();
+}
+
+/* ---------- config ---------- */
+async function loadConfigUi() {
+  config = await loadConfig();
+  $('#configYml').value = `
+label: ${config.label}
+author: ${config.author}
+libraryFolder: ${config.libraryFolder}
+defaultAspect: ${config.defaultAspect}
+defaultExportLength: ${config.defaultExportLength}
+fadeSeconds: ${config.fadeSeconds}`.trim();
+  songs = await loadSongs();
+  renderSongs();
+  refreshStudioSelect();
+}
+$('#btnLoadExample').addEventListener('click', async () => {
+  const t = await fetch('config.yml.example').then(r => r.text());
+  $('#configYml').value = t;
+});
+$('#btnSaveConfig').addEventListener('click', async () => {
+  const parsed = {};
+  for (const line of $('#configYml').value.split(/\r?\n/)) {
+    const m = line.match(/^([^:#]+):\s*(.*)$/);
+    if (m) parsed[m[1].trim()] = m[2].trim().replace(/^"|"$|^'|'$/g, '');
+  }
+  config = await saveConfig({ label: parsed.label || config.label, author: parsed.author || config.author, libraryFolder: parsed.libraryFolder || config.libraryFolder, defaultAspect: parsed.defaultAspect || config.defaultAspect, defaultExportLength: parsed.defaultExportLength || config.defaultExportLength, fadeSeconds: Number(parsed.fadeSeconds) || config.fadeSeconds });
+  renderSongs();
+  toast('config.yml saved');
+});
+
+/* ---------- parse links ---------- */
+$('#btnParseLinks').addEventListener('click', async () => {
+  const uuids = extractSongUuids($('#pasteLinks').value);
+  if (!uuids.length) { toast('No Suno links/UUIDs found'); return; }
+  for (const u of uuids) {
+    const exists = songs.find(s => s.uuid === u.uuid);
+    if (exists) continue;
+    await addSong({ uuid: u.uuid, title: 'Untitled', author: config.author, status: 'pending', source: u.source });
+  }
+  songs = await loadSongs();
+  renderSongs();
+  toast(`Added ${uuids.length} song(s)`);
+});
+
+/* ---------- studio ---------- */
+const aspectBtns = document.querySelectorAll('#tab-studio .aspect-btn');
+let studioAspect = '16:9';
+aspectBtns.forEach(b => b.addEventListener('click', () => {
+  aspectBtns.forEach(x => x.classList.remove('active'));
+  b.classList.add('active');
+  studioAspect = b.dataset.ratio;
+  Studio.setAspect(studioAspect);
+  $('#stageAspect').textContent = studioAspect;
+}));
+
+function refreshStudioSelect() {
+  const sel = $('#studioSong');
+  sel.innerHTML = songs.filter(s => s.status === 'downloaded').map(s => `<option value="${s.id}">${escapeHtml(s.title || 'Untitled')} (${s.uuid.slice(0,8)})</option>`).join('');
+}
+$('#btnLoadStudioSong').addEventListener('click', async () => {
+  const sel = $('#studioSong');
+  const id = sel.value;
+  if (!id) { toast('Select a downloaded song'); return; }
+  const song = songs.find(s => s.id === id);
+  currentSongId = id;
+  try {
+    await Studio.loadSong(song);
+    renderLyricEditor(song);
+    toast('Song loaded in studio');
+  } catch (e) { toast('Failed to load song: ' + e.message); }
+});
+
+Studio.onLineChange = (lines, activeIdx) => {
+  window.__studioLines__ = lines;
+  renderLyricEditorByLines(lines, activeIdx);
+};
+
+function renderLyricEditor(song) {
+  const container = $('#lyricLines');
+  const lines = song.lines || [];
+  renderLyricEditorByLines(lines, -1);
+}
+function renderLyricEditorByLines(lines, activeIdx) {
+  const container = $('#lyricLines');
+  container.innerHTML = lines.map((l, i) => `
+    <div class="lyric-line ${i === activeIdx ? 'active' : ''}" data-id="${l.id}">
+      <span class="lyric-time"><input type="number" step="0.1" value="${l.start}" data-id="${l.id}" data-field="start"> → <input type="number" step="0.1" value="${l.end}" data-id="${l.id}" data-field="end"></span>
+      <input type="text" class="lyric-text-input" value="${escapeHtml(l.text)}" data-id="${l.id}">
+      <span class="lyric-drag" data-id="${l.id}" title="drag not available in MVP — use time inputs">⋮⋮</span>
+      <button class="lyric-del" data-id="${l.id}">×</button>
+    </div>`).join('');
+  container.querySelectorAll('input').forEach(inp => {
+    inp.addEventListener('change', (e) => {
+      const id = inp.dataset.id; const field = inp.dataset.field;
+      const val = Number(inp.value);
+      const line = (window.__studioLines__ || []).find(x => x.id === id);
+      if (line) { line[field] = val; Studio.saveLines(); }
+    });
+  });
+  container.querySelectorAll('.lyric-del').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      Studio.removeLine(btn.dataset.id);
+    });
+  });
+  container.querySelectorAll('.lyric-text-input').forEach(inp => {
+    inp.addEventListener('change', (e) => {
+      const line = (window.__studioLines__ || []).find(x => x.id === inp.dataset.id);
+      if (line) { line.text = inp.value; Studio.saveLines(); }
+    });
+  });
+}
+$('#btnAddLine').addEventListener('click', () => {
+  Studio.addLine();
+});
+$('#btnCaptureTime').addEventListener('click', () => {
+  // set selected/first line start to playhead
+  const lines = window.__studioLines__ || [];
+  if (!lines.length) { toast('Add a lyric line first'); return; }
+  const t = Studio.audio.currentTime;
+  lines[0].start = t; lines[0].end = t + 4;
+  Studio.setLines(lines);
+  toast(`Line time set to ${Studio.mmss(t)}`);
+});
+
+/* playback */
+$('#btnPlay').addEventListener('click', () => Studio.play());
+$('#btnPause').addEventListener('click', () => Studio.pause());
+$('#btnStop').addEventListener('click', () => Studio.stop());
+Studio.onTimeUpdate = (ct) => {
+  const act = Studio.lines.findIndex(l => ct >= l.start && ct <= l.end);
+  renderLyricEditorByLines(Studio.lines, act);
+};
+
+/* album art prompt */
+$('#btnGenPrompt').addEventListener('click', () => {
+  const p = generatePrompt({
+    title: $('#ytTitle').value || 'Untitled',
+    artist: config.author,
+    label: config.label,
+    genre: $('#artGenre').value || undefined,
+    mood: $('#artMood').value || undefined,
+    style: $('#artStyle').value || undefined,
+    extra: $('#artExtra').value || undefined
+  });
+  $('#albumArtPrompt').textContent = p;
+});
+$('#btnCopyPrompt').addEventListener('click', () => {
+  navigator.clipboard.writeText($('#albumArtPrompt').textContent).then(() => toast('Prompt copied'));
+});
+$('#coverInput').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const preview = $('#coverPreview');
+  preview.src = URL.createObjectURL(file);
+  preview.style.display = 'block';
+  await Exporter.setCover(await file.arrayBuffer().then(b => new Blob([b], {type: file.type})));
+  toast('Cover image set');
+});
+$('#coverDrop').addEventListener('click', () => $('#coverInput').click());
+
+/* ---------- export ---------- */
+let exportBlob = null, exportName = '';
+$('#expAspect').value = config.defaultAspect || '9:16';
+$('#expLength').value = config.defaultExportLength || 'full';
+
+$('#btnExportRecord').addEventListener('click', async () => {
+  const song = songs.find(s => s.id === currentSongId);
+  if (!song) { toast('Load a song in Studio first'); return; }
+  const length = $('#expLength').value;
+  const aspect = $('#expAspect').value;
+  const fade = Number($('#expFade').value || 1);
+  const lines = Studio.lines || [];
+  const cover = Exporter.coverImg ? await coverBlobFromImg() : null;
+
+  $('#btnExportRecord').disabled = true;
+  $('#btnExportStop').disabled = false;
+  $('#expProgress').style.display = 'block';
+  $('#btnExportDownload').style.display = 'none';
+
+  Exporter.onProgress = (p) => {
+    $('#expProgressBar').style.width = `${Math.round(p * 100)}%`;
+    $('#expProgressText').textContent = `${Math.round(p * 100)}%`;
+  };
+  Exporter.onFinished = () => {
+    $('#btnExportRecord').disabled = false;
+    $('#btnExportStop').disabled = true;
+    $('#expProgress').style.display = 'none';
+    $('#btnExportDownload').style.display = '';
+    toast('Video recorded');
+  };
+
+  try {
+    Exporter.currentTitle = $('#ytTitle').value || song.title || 'Untitled';
+    Exporter.currentArtist = config.author;
+    Exporter.currentLines = lines;
+    const res = await Exporter.start({ song, lines, aspect, coverBlob: cover, length, fade });
+    exportBlob = res.blob;
+    exportName = `${safeName(song.title || 'song')}_${aspect}.webm`;
+    buildYoutubeMetadata(song, lines);
+  } catch (e) {
+    $('#btnExportRecord').disabled = false;
+    $('#btnExportStop').disabled = true;
+    toast('Export failed: ' + e.message);
+  }
+});
+$('#btnExportStop').addEventListener('click', () => Exporter.stop());
+$('#btnExportDownload').addEventListener('click', () => {
+  Exporter.downloadVideo(exportBlob, exportName);
+  toast('Video downloaded');
+});
+
+async function coverBlobFromImg() {
+  return new Promise((res) => {
+    const c = document.createElement('canvas');
+    c.width = Exporter.coverImg.naturalWidth; c.height = Exporter.coverImg.naturalHeight;
+    c.getContext('2d').drawImage(Exporter.coverImg, 0, 0);
+    c.toBlob(res, 'image/png');
+  });
+}
+
+function buildYoutubeMetadata(song, lines) {
+  const meta = Exporter.metadata({ song, lines, label: config.label, author: config.author });
+  $('#ytTitle').value = meta.title;
+  $('#ytDescription').value = meta.description;
+  $('#ytTags').value = meta.tags.join(', ');
+  $('#ytHashtags').innerHTML = meta.hashtags.split(' ').map(t => `<span class="tag">${escapeHtml(t)}</span>`).join('');
+}
+$('#btnCopyTitle').addEventListener('click', () => copyText($('#ytTitle').value, 'Title copied'));
+$('#btnCopyDesc').addEventListener('click', () => copyText($('#ytDescription').value, 'Description copied'));
+$('#btnCopyTags').addEventListener('click', () => copyText($('#ytTags').value, 'Tags copied'));
+
+function copyText(text, msg) {
+  navigator.clipboard.writeText(text || '').then(() => toast(msg));
+}
+
+function safeName(s) { return String(s).replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'untitled'; }
+function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":"&#39;" }[c])); }
+
+/* ---------- tab router ---------- */
+const tabs = document.querySelectorAll('.tab');
+const panels = document.querySelectorAll('.tabpanel');
+tabs.forEach(tab => {
+  tab.addEventListener('click', () => {
+    tabs.forEach(t => t.classList.remove('active'));
+    panels.forEach(p => p.classList.remove('active'));
+    tab.classList.add('active');
+    $('#' + tab.dataset.tab).classList.add('active');
+    if (tab.dataset.tab === 'studio') { Studio.resize(); }
+  });
+});
+
+/* ---------- boot ---------- */
+window.addEventListener('DOMContentLoaded', async () => {
+  await loadConfigUi();
+  const studioAudio = document.createElement('audio');
+  Studio.init({
+    audioEl: studioAudio,
+    canvas: $('#stage'),
+    playhead: $('#playhead'),
+    timechip: $('#timeChip')
+  });
+});
+
+</script>
+</body>
+</html>
