@@ -6,6 +6,9 @@
 <title>Muzilyrical — Audio Video Lyrical Studio</title>
 <meta name="description" content="Paste Suno links, download MP3s, convert lyrics to LRC/SRT/TXT, and export lyrical videos for YouTube, Shorts and Instagram.">
 <link rel="stylesheet" href="css/style.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Bebas+Neue&family=Caveat:wght@700&family=Montserrat:wght@700;900&family=Noto+Sans+Telugu:wght@400;700&family=Playfair+Display:wght@700;900&family=Poppins:wght@500;700;900&display=swap" rel="stylesheet">
 
 <!-- PWA / favicon -->
 <link rel="icon" type="image/svg+xml" href="assets/muzilyrical-logo.svg">
@@ -130,6 +133,15 @@
           <button class="btn aspect-btn" data-ratio="1:1">1:1 Square</button>
         </div>
       </div>
+      <div class="row gap-8" style="margin-top:10px;align-items:end">
+        <div style="flex:1">
+          <label>Repo library (songs saved into this repo by Actions)</label>
+          <select id="repoSongSelect"><option value="">— tap Refresh to list repo songs —</option></select>
+        </div>
+        <button class="btn" id="btnRefreshRepo">Refresh repo library</button>
+        <button class="btn primary" id="btnLoadRepoSong">Load + autofill Studio</button>
+      </div>
+      <p class="small hint">Songs saved by the <b>Fetch song metadata</b> Actions workflow appear here with audio + metadata. Loading autofills title, artist, cover, lyrics and duration, then voice-syncs.</p>
     </div>
 
     <div class="studio-grid">
@@ -148,6 +160,8 @@
         <div class="wave-wrap">
           <canvas id="waveCanvas"></canvas>
         </div>
+        <div id="syncTimeline" class="sync-timeline"><div id="syncPlayhead"></div></div>
+        <p class="small hint" style="margin:0">Kinemaster-style sync timeline: drag a lyric clip to move it, drag its edges to trim, tap a clip to play from there. Gold clips are music cues (♪).</p>
         <div class="ctrl-row">
           <button class="btn" id="btnCaptureTime">⏺ Set line time from playhead</button>
         </div>
@@ -187,6 +201,8 @@
               <select id="vizColor">
                 <option value="#7c5cff" selected>Violet</option><option value="#22d3ee">Cyan</option>
                 <option value="#f472b6">Pink</option><option value="#f59e0b">Gold</option><option value="#34d399">Green</option>
+                <option value="#fb923c">Sunset orange</option><option value="#7dd3fc">Ice blue</option>
+                <option value="#fb7185">Rose</option><option value="#a3e635">Lime</option><option value="#ffffff">White</option>
               </select></div>
             <div><label>Background</label>
               <select id="bgMode">
@@ -196,7 +212,17 @@
           </div>
           <div class="row gap-8" style="margin-top:8px;align-items:end">
             <div><label>Background image (optional)</label><input type="file" id="bgInput" accept="image/*"></div>
-            <div><label>Cover size <span id="coverSizeVal">100%</span></label><input type="range" id="coverSize" min="40" max="100" value="100"></div>
+            <div><label>Cover size <span id="coverSizeVal">100%</span></label><input type="range" id="coverSize" min="0" max="100" value="100"></div>
+          </div>
+          <div class="row gap-8" style="margin-top:8px">
+            <div><label>Cover shape</label>
+              <select id="coverShape">
+                <option value="rounded" selected>Rounded</option><option value="square">Square</option><option value="circle">Circle</option>
+              </select></div>
+            <div><label>Lyric position</label>
+              <select id="lyricPos">
+                <option value="bottom" selected>Bottom</option><option value="center">Center</option><option value="top">Top</option>
+              </select></div>
           </div>
         </div>
 
@@ -214,7 +240,7 @@
               <select id="vidFont">
                 <option value="sans" selected>Sans (standard)</option><option value="impact">Bold impact</option>
                 <option value="rounded">Rounded</option><option value="serif">Serif (emotional)</option>
-                <option value="hand">Handwritten</option><option value="pop">Pop</option>
+                <option value="hand">Handwritten</option><option value="pop">Pop</option><option value="telugu">Telugu (Noto Sans Telugu)</option>
               </select></div>
             <div><label>@handle</label><input id="vidHandle" placeholder="@yourhandle"></div>
           </div>
@@ -228,6 +254,7 @@
             <button class="btn small" id="btnRaginaStudio"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M11 3l1.7 4.5L17 9l-4.3 1.5L11 15l-1.7-4.5L5 9l4.3-1.5z"/><path d="M18.5 14l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg>RAGina polish</button>
             <button class="btn small primary" id="btnStudioAutoSync"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg>Auto-sync (voice-detected)</button>
             <button class="btn small" id="btnMakeLrc"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l10-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg>RAGina → timed .LRC</button>
+            <button class="btn small danger" id="btnClearLyrics">Clear lyrics</button>
           </div>
           <div class="ctrl-row" style="margin:0 0 8px">
             <button class="btn small" id="btnTapMode"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg><span id="tapModeLabel">Tap-timing: OFF</span></button>
@@ -405,7 +432,7 @@ import { loadConfig, saveConfig, songFolder, addSong, updateSong, loadSongs, rem
 import { extractSongUuids } from './js/links.js';
 import { downloadSong, importMp3File, saveAudioToDownloads, setToast, setNotify } from './js/download.js';
 import { cleanLyrics, toLrc, toSrt, toTxt, downloadText, autoSpaceLines, raginaEnhance } from './js/lyrics.js';
-import { analyzeVoice, assignLinesSmart, evenTimedLines } from './js/voice.js';
+import { analyzeVoice, assignLinesSmart, assignSmartWithCues, parseLyricsSmart, evenTimedLines } from './js/voice.js';
 import { getSunoApiKey, setSunoApiKey, testSunoApiKey } from './js/sunoapi.js';
 
 const ICON = {
@@ -678,6 +705,95 @@ $('#btnTestSunoKey')?.addEventListener('click', async () => {
   } finally { btn.disabled = false; btn.textContent = orig; }
 });
 
+/* ---------- Repo library loader: audio + metadata saved by Actions, autofilled into Studio ---------- */
+let repoLibraryFiles = [];
+function encPath(p) { return p.split('/').map(encodeURIComponent).join('/'); }
+async function refreshRepoLibrary() {
+  const btn = $('#btnRefreshRepo'); const sel = $('#repoSongSelect');
+  if (!btn || !sel) return;
+  const orig = btn.textContent; btn.disabled = true; btn.textContent = 'Refreshing…';
+  try {
+    const res = await fetch('https://api.github.com/repos/suryasticsai/muzilyrical/git/trees/main?recursive=1');
+    if (!res.ok) throw new Error('GitHub API HTTP ' + res.status);
+    const tree = (await res.json()).tree || [];
+    const metas = tree.filter(t => t.path.startsWith('library/') && t.path.endsWith('/metadata.json'));
+    repoLibraryFiles = metas.map(m => {
+      const dir = m.path.slice(0, -'/metadata.json'.length);
+      return {
+        dir, metaPath: m.path,
+        audios: tree.filter(t => t.path.startsWith(dir + '/') && (t.path.endsWith('.m4a') || t.path.endsWith('.mp3'))).map(t => t.path),
+        cover: tree.some(t => t.path === dir + '/cover.jpg') ? dir + '/cover.jpg' : null
+      };
+    });
+    sel.innerHTML = repoLibraryFiles.length
+      ? repoLibraryFiles.map((r, i) => { const parts = r.dir.split('/'); return `<option value="${i}">${escapeHtml(parts[1] || '')} / ${escapeHtml(parts.slice(2).join('/'))}${r.audios.length ? '' : ' (metadata only)'}</option>`; }).join('')
+      : '<option value="">No songs in repo library yet — run Actions → Fetch song metadata</option>';
+    notify(`Repo library refreshed: ${repoLibraryFiles.length} song(s) found.`, 'success', true);
+  } catch (e) {
+    notify(`❌ Could not list repo library: ${escapeHtml(e.message)}`, 'error', true);
+  } finally { btn.disabled = false; btn.textContent = orig; }
+}
+$('#btnRefreshRepo')?.addEventListener('click', refreshRepoLibrary);
+
+async function loadRepoSong() {
+  const rec = repoLibraryFiles[Number($('#repoSongSelect')?.value)];
+  if (!rec) { notify('⚠️ Refresh repo library and pick a song first.', 'warn', true); return; }
+  const btn = $('#btnLoadRepoSong'); const orig = btn.textContent;
+  btn.disabled = true; btn.textContent = 'Loading…';
+  try {
+    const rawBase = 'https://raw.githubusercontent.com/suryasticsai/muzilyrical/main/';
+    const meta = await (await fetch(rawBase + encPath(rec.metaPath))).json();
+    let blob = null;
+    if (rec.audios.length) { const ar = await fetch(rawBase + encPath(rec.audios[0])); if (ar.ok) blob = await ar.blob(); }
+    if (!blob && meta.audio_m4a) { const ar = await fetch(meta.audio_m4a, { mode: 'cors' }).catch(() => null); if (ar && ar.ok) blob = await ar.blob(); }
+    if (!blob) {
+      notify('⚠️ Metadata found but no audio in repo yet. Re-run <b>Fetch song metadata</b> with Download audio ON, or paste the Suno link in Inbox.', 'warn', true);
+      return;
+    }
+    let song = meta.id ? songs.find(s => s.uuid === meta.id) : null;
+    if (!song) {
+      song = await addSong({ uuid: meta.id || ('repo_' + Date.now()), title: meta.title || 'Untitled', author: meta.author_handle || config.author, status: 'pending', source: 'repo-library' });
+    }
+    const fname = (rec.audios[0] || 'song.m4a').split('/').pop();
+    await importMp3File(song.id, new File([blob], fname, { type: blob.type || 'audio/mp4' }));
+    await updateSong(song.id, {
+      title: meta.title || song.title, handle: meta.author_handle || null,
+      description: meta.description || null, displayTags: meta.display_tags || null,
+      duration: meta.duration || 0, createdAt: meta.created_at || null,
+      modelVersion: meta.model_version || null, modelName: meta.model_name || null,
+      playCount: meta.play_count ?? null, upvoteCount: meta.upvote_count ?? null,
+      coverUrl: meta.image_large_url || null,
+      lyricsRaw: meta.lyrics || null, lyricsSource: meta.lyrics ? 'repo-metadata' : null,
+      lines: []
+    }).catch(() => {});
+    songs = await loadSongs(); renderSongs(); refreshStudioSelect();
+    $('#vidTitle').value = meta.title || '';
+    $('#vidArtist').value = meta.author_handle || '';
+    if (meta.lyrics) $('#studioLyricsInput').value = meta.lyrics;
+    if (rec.cover) {
+      const cr = await fetch(rawBase + encPath(rec.cover)).catch(() => null);
+      if (cr && cr.ok) { const cb = await cr.blob(); await Studio.setCoverBlob(cb); await Exporter.setCover(cb); }
+    }
+    await openSongInStudio(song.id);
+    notify('✅ Loaded from repo with metadata + lyrics autofilled and voice-synced.', 'success', true);
+  } catch (e) {
+    notify(`❌ Could not load from repo: ${escapeHtml(e.message)}`, 'error', true);
+  } finally { btn.disabled = false; btn.textContent = orig; }
+}
+$('#btnLoadRepoSong')?.addEventListener('click', loadRepoSong);
+
+/* ----- Clear lyrics + textbox ----- */
+$('#btnClearLyrics')?.addEventListener('click', async () => {
+  Studio.setLines([]);
+  $('#studioLyricsInput').value = '';
+  const pre = $('#lrcPreview'); if (pre) { pre.style.display = 'none'; pre.textContent = ''; }
+  const vi = $('#voiceInfo'); if (vi) vi.textContent = '';
+  const song = songs.find(s => s.id === currentSongId);
+  if (song) await updateSong(song.id, { lines: [], lyricsRaw: '' }).catch(() => {});
+  Studio.drawPreview();
+  notify('Lyrics cleared. Paste new basic lyrics or tap Auto-sync again.', 'success', true);
+});
+
 /* ---------- parse links ---------- */
 $('#btnParseLinks').addEventListener('click', async () => {
   const uuids = extractSongUuids($('#pasteLinks').value);
@@ -766,6 +882,9 @@ async function loadSongIntoStudio(song) {
   currentSongId = song.id;
   const sel = $('#studioSong'); if (sel) sel.value = song.id;
   await Studio.loadSong(song);
+  if (Studio.decodeFailed) {
+    notify('⚠️ Your browser could not decode this file for waveform/voice analysis, so smart sync uses even timing. Playback and export still work — re-upload as MP3 for full analysis.', 'warn', true);
+  }
   // Real duration from the loaded audio (wait briefly for metadata; fallback to probed duration)
   if (!Studio.duration || !isFinite(Studio.duration)) {
     await new Promise((res) => {
@@ -784,23 +903,14 @@ async function loadSongIntoStudio(song) {
   // Auto-sync lyrics by song length when we have raw lyrics but no timed lines yet
   const raw = song.lyricsRaw || (document.querySelector(`#lyricText-${song.id}`)?.value || '');
   if ((!song.lines || !song.lines.length) && raw && raw.trim() && dur) {
-    const texts = cleanLyrics(raw);
-    let lines = null, smart = null;
-    try {
-      if (Studio.decodedBuffer && $('#syncMode')?.value !== 'even') {
-        const analysis = analyzeVoice(Studio.decodedBuffer);
-        const r = assignLinesSmart(texts, analysis, dur, null);
-        lines = r.lines; smart = r;
-      }
-    } catch (_) {}
-    if (!lines) lines = evenTimedLines(texts, dur, 0);
+    const { lines, info } = smartSyncLines(raw, dur);
     Studio.setLines(lines);
     await updateSong(song.id, { lines }).catch(() => {});
-    const ta = document.querySelector(`#studioLyricsInput`); if (ta && !ta.value) ta.value = texts.join('\n');
+    const ta = document.querySelector(`#studioLyricsInput`); if (ta && !ta.value) ta.value = raw;
     const vi = $('#voiceInfo');
-    if (smart) {
-      vi.textContent = `Voice detected at ${Studio.mmss(smart.firstVoice)} · ${smart.segCount} vocal phrases · lines snapped to singing (music gaps show nothing)`;
-      notify(`Smart sync: voice starts at <b>${Studio.mmss(smart.firstVoice)}</b> — intro skipped, ${lines.length} lines snapped to vocal phrases.`, 'success', true);
+    if (info.mode === 'smart') {
+      vi.textContent = `Voice detected at ${Studio.mmss(info.firstVoice)} · ${info.segCount} vocal phrases · lines snapped to singing (music gaps show ♪)`;
+      notify(`Smart sync: voice starts at <b>${Studio.mmss(info.firstVoice)}</b> — intro skipped, ${lines.length} lines snapped to vocal phrases.`, 'success', true);
     } else {
       notify(`Lyrics auto-synced across ${Math.round(dur)}s.`, 'success', true);
     }
@@ -830,20 +940,25 @@ $('#btnLoadStudioSong').addEventListener('click', async () => {
   catch (e) { notify(`❌ Failed to load song in Studio: ${escapeHtml(e.message)}`, 'error', true); }
 });
 
-/* Auto-sync: smart voice-detected alignment (skips music intros) or even spacing */
-function smartSyncLines(texts, song, dur) {
+/* Auto-sync: smart voice-detected alignment (skips music intros) or even spacing.
+   Music-cue lines ([Intro], (stage directions)) become ♪ lines in the gaps. */
+function buildSyncedLinesFromItems(items, dur) {
   const mode = $('#syncMode')?.value || 'smart';
   const overrideRaw = $('#lyricStartOverride')?.value;
   const override = overrideRaw === '' || overrideRaw == null ? null : Number(overrideRaw);
   if (mode === 'smart' && Studio.decodedBuffer) {
     try {
       const analysis = analyzeVoice(Studio.decodedBuffer);
-      const r = assignLinesSmart(texts, analysis, dur, override);
+      const r = assignSmartWithCues(items, analysis, dur, override);
       return { lines: r.lines, info: r };
     } catch (_) {}
   }
   const start = (override != null && isFinite(override)) ? override : 0;
-  return { lines: evenTimedLines(texts, dur, start), info: { mode: 'even', firstVoice: start, segCount: 0 } };
+  const ev = evenTimedLines(items.map(i => i.text), dur, start);
+  return { lines: ev.map((l, i) => ({ ...l, kind: items[i].kind })), info: { mode: 'even', firstVoice: start, segCount: 0 } };
+}
+function smartSyncLines(rawText, dur) {
+  return buildSyncedLinesFromItems(parseLyricsSmart(rawText), dur);
 }
 
 $('#btnStudioAutoSync').addEventListener('click', async () => {
@@ -857,8 +972,7 @@ $('#btnStudioAutoSync').addEventListener('click', async () => {
   btn.disabled = true; btn.textContent = 'Analyzing voice…';
   try {
     await new Promise(r => setTimeout(r, 30)); // let the button paint before DSP
-    const texts = cleanLyrics(text);
-    const { lines, info } = smartSyncLines(texts, song, dur);
+    const { lines, info } = smartSyncLines(text, dur);
     Studio.setLines(lines);
     await updateSong(song.id, { lines, lyricsRaw: text }).catch(() => {});
     const vi = $('#voiceInfo');
@@ -893,6 +1007,64 @@ function renderLyricEditor(song) {
   const lines = song.lines || [];
   renderLyricEditorByLines(lines, -1);
 }
+/* Kinemaster-style sync timeline: draggable lyric clips over the song ruler */
+function renderSyncTimeline(lines) {
+  const box = $('#syncTimeline'); if (!box) return;
+  if (window.__syncDragging) return; // don't rebuild mid-drag
+  const ph = $('#syncPlayhead');
+  box.querySelectorAll('.sync-clip').forEach(el => el.remove());
+  const song = songs.find(s => s.id === currentSongId);
+  const dur = (Studio.duration && isFinite(Studio.duration)) ? Studio.duration : (song?.duration || 0);
+  if (!dur) { if (ph) box.appendChild(ph); return; }
+  (lines || []).forEach(l => {
+    const clip = document.createElement('div');
+    clip.className = 'sync-clip' + (l.kind === 'music' ? ' music' : '');
+    clip.dataset.id = l.id;
+    clip.style.left = `${(l.start / dur) * 100}%`;
+    clip.style.width = `${Math.max(1.2, ((l.end - l.start) / dur) * 100)}%`;
+    clip.innerHTML = `<span class="sync-edge" data-edge="l"></span><span class="sync-label">${escapeHtml(l.kind === 'music' ? '♪ ♪ ♪' : l.text)}</span><span class="sync-edge" data-edge="r"></span>`;
+    box.appendChild(clip);
+    bindClipDrag(clip, l, dur);
+  });
+  if (ph) box.appendChild(ph);
+}
+function bindClipDrag(clip, line, dur) {
+  let drag = null;
+  clip.addEventListener('pointerdown', (e) => {
+    const edge = (e.target && e.target.dataset) ? (e.target.dataset.edge || '') : '';
+    drag = { x0: e.clientX, start: line.start, end: line.end, edge, moved: false };
+    window.__syncDragging = true;
+    try { clip.setPointerCapture(e.pointerId); } catch (_) {}
+    clip.classList.add('dragging');
+  });
+  clip.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const rect = $('#syncTimeline').getBoundingClientRect();
+    if (!rect.width) return;
+    const dx = (e.clientX - drag.x0) / rect.width * dur;
+    if (Math.abs(e.clientX - drag.x0) > 3) drag.moved = true;
+    let ns = drag.start, ne = drag.end;
+    if (drag.edge === 'l') ns = Math.max(0, Math.min(drag.end - 0.3, drag.start + dx));
+    else if (drag.edge === 'r') ne = Math.max(drag.start + 0.3, Math.min(dur, drag.end + dx));
+    else { const len = drag.end - drag.start; ns = Math.max(0, Math.min(Math.max(0, dur - len), drag.start + dx)); ne = ns + len; }
+    line.start = ns; line.end = ne;
+    clip.style.left = `${(ns / dur) * 100}%`;
+    clip.style.width = `${Math.max(1.2, ((ne - ns) / dur) * 100)}%`;
+    Studio.drawPreview();
+  });
+  const finish = () => {
+    if (!drag) return;
+    clip.classList.remove('dragging');
+    window.__syncDragging = false;
+    const wasDrag = drag.moved, ns = line.start, ne = line.end;
+    drag = null;
+    if (wasDrag) Studio.updateLine(line.id, { start: ns, end: ne });
+    else { Studio.seek(ns); Studio.play(); }
+  };
+  clip.addEventListener('pointerup', finish);
+  clip.addEventListener('pointercancel', finish);
+}
+
 function renderLyricEditorByLines(lines, activeIdx) {
   const container = $('#lyricLines');
   container.innerHTML = lines.map((l, i) => `
@@ -928,6 +1100,7 @@ function renderLyricEditorByLines(lines, activeIdx) {
       if (line) { line.text = inp.value; Studio.saveLines(); Studio.drawPreview(); }
     });
   });
+  renderSyncTimeline(lines);
 }
 $('#btnAddLine').addEventListener('click', () => {
   Studio.addLine();
@@ -943,7 +1116,9 @@ function readVideoSettings() {
     coverSize: Number($('#coverSize')?.value || 100),
     titleScale: Number($('#titleSize')?.value || 100) / 100,
     lyricScale: Number($('#lyricSize')?.value || 100) / 100,
-    lyricStyle: $('#lyricStyle')?.value || 'karaoke'
+    lyricStyle: $('#lyricStyle')?.value || 'karaoke',
+    coverShape: $('#coverShape')?.value || 'rounded',
+    lyricPos: $('#lyricPos')?.value || 'bottom'
   };
 }
 function applyVideoSettings(s) {
@@ -954,6 +1129,7 @@ function applyVideoSettings(s) {
   set('#coverSize', s.coverSize); set('#titleSize', s.titleScale ? Math.round(s.titleScale * 100) : null);
   set('#lyricSize', s.lyricScale ? Math.round(s.lyricScale * 100) : null);
   set('#lyricStyle', s.lyricStyle);
+  set('#coverShape', s.coverShape); set('#lyricPos', s.lyricPos);
   $('#coverSizeVal').textContent = `${$('#coverSize')?.value || 100}%`;
   $('#titleSizeVal').textContent = `${$('#titleSize')?.value || 100}%`;
   $('#lyricSizeVal').textContent = `${$('#lyricSize')?.value || 100}%`;
@@ -970,7 +1146,7 @@ function syncVideoSettings() {
   const song = songs.find(x => x.id === currentSongId);
   if (song) updateSong(song.id, { videoSettings: s }).catch(() => {});
 }
-['vizStyle','fxStyle','vizColor','bgMode','vidFont','lyricStyle'].forEach(id => $('#' + id)?.addEventListener('change', syncVideoSettings));
+['vizStyle','fxStyle','vizColor','bgMode','vidFont','lyricStyle','coverShape','lyricPos'].forEach(id => $('#' + id)?.addEventListener('change', syncVideoSettings));
 ['vidTitle','vidArtist','vidHandle'].forEach(id => $('#' + id)?.addEventListener('input', syncVideoSettings));
 ['coverSize','titleSize','lyricSize'].forEach(id => $('#' + id)?.addEventListener('input', syncVideoSettings));
 
@@ -1035,11 +1211,19 @@ $('#btnMakeLrc')?.addEventListener('click', async () => {
   const btn = $('#btnMakeLrc'); const orig = btn.textContent;
   btn.disabled = true; btn.textContent = 'RAGina making .LRC…';
   try {
-    const polished = await raginaEnhance(text).catch(() => cleanLyrics(text).join('\n'));
-    const cleaned = cleanLyrics(polished);
-    const { lines, info } = smartSyncLines(cleaned, song, dur);
+    // Polish only the sung lines with RAGina; music cues keep their original form
+    const origItems = parseLyricsSmart(text);
+    const lyricTexts = origItems.filter(i => i.kind === 'lyric').map(i => i.text);
+    let finalLyricTexts = lyricTexts;
+    try {
+      const polished = await raginaEnhance(lyricTexts.join('\n'));
+      const pc = cleanLyrics(polished);
+      if (pc.length === lyricTexts.length) finalLyricTexts = pc;
+    } catch (_) {}
+    let li2 = 0;
+    const items = origItems.map(it => it.kind === 'lyric' ? { text: finalLyricTexts[li2++], kind: 'lyric' } : it);
+    const { lines, info } = buildSyncedLinesFromItems(items, dur);
     Studio.setLines(lines);
-    $('#studioLyricsInput').value = cleaned.join('\n');
     const lrc = toLrc(lines);
     const pre = $('#lrcPreview'); pre.style.display = 'block'; pre.textContent = lrc;
     downloadText(`${safeName(song.title || 'lyrics')}.lrc`, lrc);
@@ -1103,6 +1287,8 @@ $('#btnStop').addEventListener('click', () => Studio.stop());
 Studio.onTimeUpdate = (ct) => {
   const act = Studio.lines.findIndex(l => ct >= l.start && ct <= l.end);
   renderLyricEditorByLines(Studio.lines, act);
+  const ph = $('#syncPlayhead');
+  if (ph && Studio.duration) ph.style.left = `${(ct / Studio.duration) * 100}%`;
 };
 
 /* album art prompt */
@@ -1246,6 +1432,7 @@ window.addEventListener('DOMContentLoaded', async () => {
     });
     Studio.setAspect(studioAspect);
     applyVideoSettings({});
+    if (document.fonts?.ready) document.fonts.ready.then(() => Studio.drawPreview()).catch(() => {});
   } catch (e) { console.error('Studio init failed', e); }
   RAGina.init({
     onEnhance: async (text) => {

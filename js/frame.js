@@ -10,16 +10,19 @@ export const VIDEO_DEFAULTS = {
   lyricScale: 1,
   coverSize: 100,
   bgMode: 'blur',
-  lyricStyle: 'karaoke'
+  lyricStyle: 'karaoke',
+  coverShape: 'rounded',
+  lyricPos: 'bottom'
 };
 
 const FONTS = {
-  sans: (s) => `700 ${s}px system-ui, -apple-system, sans-serif`,
-  impact: (s) => `900 ${s}px Impact, "Arial Black", sans-serif`,
-  rounded: (s) => `700 ${s}px "Arial Rounded MT Bold", system-ui, sans-serif`,
-  serif: (s) => `700 ${s}px Georgia, "Times New Roman", serif`,
-  hand: (s) => `${s}px "Segoe Script", "Comic Sans MS", cursive`,
-  pop: (s) => `900 ${s}px system-ui, sans-serif`
+  sans: (s) => `700 ${s}px Poppins, system-ui, -apple-system, sans-serif`,
+  impact: (s) => `${s}px "Bebas Neue", Impact, sans-serif`,
+  rounded: (s) => `800 ${s}px "Baloo 2", system-ui, sans-serif`,
+  serif: (s) => `700 ${s}px "Playfair Display", Georgia, serif`,
+  hand: (s) => `700 ${s}px Caveat, cursive`,
+  pop: (s) => `900 ${s}px Montserrat, system-ui, sans-serif`,
+  telugu: (s) => `700 ${s}px "Noto Sans Telugu", Poppins, system-ui, sans-serif`
 };
 
 function hash(n) { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
@@ -199,13 +202,14 @@ export function drawVideoFrame(ctx, o) {
     ctx.restore();
   }
 
-  // Cover (center)
+  // Cover (center) — coverSize 0 hides it entirely; shape: rounded | square | circle
   const box = Math.min(w, h) * 0.56 * (s.coverSize / 100);
   const cx = w / 2, cy = h * 0.38;
-  if (cover) {
+  const coverRadius = s.coverShape === 'square' ? 0 : s.coverShape === 'circle' ? box / 2 : w / 60;
+  if (box > 4 && cover) {
     ctx.save();
     ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowBlur = w / 40;
-    roundRect(ctx, cx - box / 2, cy - box / 2, box, box, w / 60);
+    roundRect(ctx, cx - box / 2, cy - box / 2, box, box, coverRadius);
     ctx.clip();
     // fill square crop
     const ir = cover.naturalWidth / cover.naturalHeight;
@@ -213,12 +217,12 @@ export function drawVideoFrame(ctx, o) {
     if (ir > 1) { dh = box; dw = box * ir; } else { dw = box; dh = box / ir; }
     ctx.drawImage(cover, cx - dw / 2, cy - dh / 2, dw, dh);
     ctx.restore();
-  } else {
+  } else if (box > 4) {
     // Premium generated artwork when no cover image: gradient panel + rings + initials
     ctx.save();
     const g2 = ctx.createLinearGradient(cx - box / 2, cy - box / 2, cx + box / 2, cy + box / 2);
     g2.addColorStop(0, color); g2.addColorStop(1, '#171233');
-    roundRect(ctx, cx - box / 2, cy - box / 2, box, box, w / 60);
+    roundRect(ctx, cx - box / 2, cy - box / 2, box, box, coverRadius);
     ctx.fillStyle = g2; ctx.fill();
     ctx.clip();
     ctx.strokeStyle = 'rgba(255,255,255,0.22)';
@@ -275,8 +279,15 @@ export function drawVideoFrame(ctx, o) {
   if (line && line.text) {
     const fs = Math.round(w / 17) * s.lyricScale;
     ctx.font = font(fs);
-    const ty = h * 0.68;
-    if (s.lyricStyle === 'karaoke') {
+    const ty = s.lyricPos === 'center' ? h * 0.52 : s.lyricPos === 'top' ? h * 0.18 : h * 0.68;
+    if (line.kind === 'music') {
+      // Instrumental cue: musical notes only, soft gold, no words
+      ctx.fillStyle = 'rgba(233,213,255,0.85)';
+      ctx.font = font(Math.round(fs * 0.85));
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(line.text, w / 2, ty);
+      ctx.textBaseline = 'alphabetic';
+    } else if (s.lyricStyle === 'karaoke') {
       const words = line.text.split(/\s+/).filter(Boolean);
       const widths = words.map(wd => ctx.measureText(wd).width);
       const spaceW = ctx.measureText(' ').width;

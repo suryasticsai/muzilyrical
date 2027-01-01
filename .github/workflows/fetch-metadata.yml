@@ -16,7 +16,7 @@ on:
         description: "Also download the .m4a audio into the library folder"
         required: false
         type: boolean
-        default: false
+        default: true
 
 permissions:
   contents: write

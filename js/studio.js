@@ -83,14 +83,32 @@ export const Studio = {
     this.audio.load();
     this.currentSong = song;
 
-    // decode for waveform
+    // decode for waveform + voice analysis (playback via <audio> must survive decode failures)
     this.ac = new (window.AudioContext || window.webkitAudioContext)();
     const ab = await song.mp3Blob.arrayBuffer();
-    const buf = await this.ac.decodeAudioData(ab);
-    this.decodedBuffer = buf;
+    let buf = null;
+    try {
+      this.ac.resume?.();
+      buf = await this.ac.decodeAudioData(ab.slice(0));
+    } catch (e1) {
+      try {
+        const oc = new OfflineAudioContext(2, 44100 * 10, 44100);
+        buf = await oc.decodeAudioData(ab.slice(0));
+      } catch (e2) { buf = null; }
+    }
+    this.decodeFailed = !buf;
+    if (buf) {
+      this.decodedBuffer = buf;
+      this.audioDuration = buf.duration;
+      this.waveData = this.downsample(buf.getChannelData(0), 600);
+    } else {
+      // Fallback: pseudo-waveform so UI/playback still work; voice analysis unavailable
+      this.decodedBuffer = null;
+      this.audioDuration = this.duration || song.duration || 0;
+      this.waveData = new Float32Array(600);
+      for (let i = 0; i < 600; i++) this.waveData[i] = 0.3 + 0.25 * Math.abs(Math.sin(i * 0.11)) * Math.abs(Math.sin(i * 0.017 + 1));
+    }
     this.karaokeBuffer = null; this.karaoke = false; this.audio.volume = 1;
-    this.audioDuration = buf.duration;
-    this.waveData = this.downsample(buf.getChannelData(0), 600);
     // Cover art from Suno as a blob (keeps exported canvas untainted); once per song
     if (song.coverUrl && this._coverSongId !== song.id) {
       this._coverSongId = song.id;

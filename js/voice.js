@@ -144,3 +144,57 @@ export function assignLinesSmart(texts, analysis, duration, startOverrideSec) {
   const lines = evenTimedLines(texts, dur, start0);
   return { lines, firstVoice: start0, segCount: segs.length, mode: 'even' };
 }
+
+/* Split raw pasted lyrics into sung lines vs music cues.
+   Anything in [brackets] or (parentheses) is a stage/music direction
+   (intro, interlude, fade-out…) — those become ♪ music lines, never sung words. */
+export function parseLyricsSmart(raw) {
+  const items = [];
+  for (const rawLine of String(raw || '').split(/\r?\n/)) {
+    const l = rawLine.trim();
+    if (!l) continue;
+    if (/^\[.*\]$/.test(l) || /^\(.*\)$/.test(l)) {
+      items.push({ text: '♪ ♪ ♪', kind: 'music', raw: l });
+    } else {
+      items.push({ text: l, kind: 'lyric' });
+    }
+  }
+  return items;
+}
+
+/* Assign sung lines to vocal phrases; music cues fill the instrumental gaps
+   between/around them (intro before first vocal, interludes, outro). */
+export function assignSmartWithCues(items, analysis, duration, startOverrideSec) {
+  const lyricTexts = items.filter(i => i.kind === 'lyric').map(i => i.text);
+  const base = lyricTexts.length
+    ? assignLinesSmart(lyricTexts, analysis, duration, startOverrideSec)
+    : { lines: [], firstVoice: 0, segCount: (analysis.segments || []).length, mode: 'even' };
+  const dur = duration || analysis.duration || 0;
+  const out = [];
+  let li = 0;
+  for (const it of items) {
+    if (it.kind === 'lyric') {
+      const a = base.lines[li++] || { start: 0, end: 2 };
+      out.push({ text: it.text, kind: 'lyric', start: a.start, end: a.end });
+    } else {
+      out.push({ text: '♪ ♪ ♪', kind: 'music', start: 0, end: 0 });
+    }
+  }
+  // Distribute each run of consecutive music lines evenly across its gap
+  let i = 0;
+  while (i < out.length) {
+    if (out[i].kind !== 'music') { i++; continue; }
+    let j = i;
+    while (j < out.length && out[j].kind === 'music') j++;
+    const gapStart = i === 0 ? 0 : out[i - 1].end;
+    const gapEnd = j < out.length ? out[j].start : dur;
+    const span = Math.max(0.5, gapEnd - gapStart);
+    const per = span / (j - i);
+    for (let k = i; k < j; k++) {
+      out[k].start = gapStart + (k - i) * per;
+      out[k].end = gapStart + (k - i + 1) * per;
+    }
+    i = j;
+  }
+  return { lines: out, firstVoice: base.firstVoice, segCount: base.segCount, mode: base.mode };
+}
