@@ -57,7 +57,8 @@
   <div class="tablist">
     <button class="tab active" data-tab="inbox">1 · Inbox</button>
     <button class="tab" data-tab="studio">2 · Studio</button>
-    <button class="tab" data-tab="export">3 · Export</button>
+    <button class="tab" data-tab="library">3 · Library</button>
+    <button class="tab" data-tab="export">4 · Export</button>
   </div>
 </nav>
 
@@ -148,6 +149,17 @@
         <button class="btn primary" id="btnLoadRepoSong">Load + autofill Studio</button>
       </div>
       <p class="small hint">Songs saved by the <b>Fetch song metadata</b> Actions workflow appear here with audio + metadata. Loading autofills title, artist, cover, lyrics and duration, then voice-syncs.</p>
+      <div class="row gap-8" style="margin-top:10px;align-items:end">
+        <div style="flex:1">
+          <label>Drafts for this song</label>
+          <select id="draftSelect"><option value="">No drafts yet</option></select>
+        </div>
+        <input id="draftName" placeholder="Draft name (optional)" style="max-width:190px">
+        <button class="btn" id="btnSaveDraft">Save draft</button>
+        <button class="btn" id="btnLoadDraft">Load draft</button>
+        <button class="btn danger" id="btnDeleteDraft">Delete draft</button>
+      </div>
+      <p class="small hint" id="draftInfo">Drafts store lyrics timing + look + text for this song. <span id="autosaveStatus"></span></p>
     </div>
 
     <div class="studio-grid">
@@ -166,6 +178,8 @@
           <button class="btn" id="btnPlay">▶ Play</button>
           <button class="btn" id="btnPause">⏸ Pause</button>
           <button class="btn" id="btnStop">⏹ Stop</button>
+          <button class="btn" id="btnUndo" disabled title="Undo (Ctrl+Z)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h9a7 7 0 017 7v1"/></svg>Undo</button>
+          <button class="btn" id="btnRedo" disabled title="Redo (Ctrl+Shift+Z)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5"/><path d="M20 9h-9a7 7 0 00-7 7v1"/></svg>Redo</button>
           <span class="timechip" id="timeChip">0:00 / 0:00</span>
         </div>
         <div class="wave-wrap">
@@ -187,7 +201,7 @@
         </div>
       </div>
 
-      <div class="section" style="display:flex;flex-direction:column;gap:10px">
+      <div class="section studio-right" style="display:flex;flex-direction:column;gap:10px">
         <!-- Step 2: Look (Shortwave-style) -->
         <div style="border-bottom:1px solid var(--border); padding-bottom:12px">
           <div class="section-title">2 · Look</div>
@@ -359,7 +373,15 @@
     </div>
   </section>
 
-  <!-- ============ TAB 3: EXPORT ============ -->
+  <!-- ============ TAB 3: LIBRARY ============ -->
+  <section class="tabpanel" id="tab-library">
+    <h2>Library <em>your songs with saved sync — timings auto-save as you edit</em></h2>
+    <div id="libraryGrid" class="library-grid">
+      <div class="empty">No downloaded songs yet. Add one in the Inbox tab.</div>
+    </div>
+  </section>
+
+  <!-- ============ TAB 4: EXPORT ============ -->
   <section class="tabpanel" id="tab-export">
     <h2>Export <em>render video + copy YouTube title, description, tags</em></h2>
 
@@ -384,6 +406,14 @@
           </select>
         </div>
         <div>
+          <label>Quality</label>
+          <select id="expQuality">
+            <option value="1080p" selected>1080p Full HD</option>
+            <option value="720p">720p HD (smaller file)</option>
+            <option value="480p">480p Low (fastest)</option>
+          </select>
+        </div>
+        <div>
           <label>Fade (sec)</label>
           <input id="expFade" type="number" value="1" min="0" max="10" step="0.5" style="width:70px">
         </div>
@@ -397,6 +427,16 @@
         <div id="expProgressBar" style="width:0%;height:100%;background:var(--accent)"></div>
       </div>
       <button class="btn primary" id="btnExportDownload" style="display:none;margin-top:10px">⬇ Download video</button>
+      <canvas id="expPreview" width="480" height="270" style="display:none;width:100%;border-radius:10px;background:#000;margin-top:10px"></canvas>
+      <div style="margin-top:12px;border-top:1px solid var(--border);padding-top:10px">
+        <label>Save the exported video into this GitHub repo (optional)</label>
+        <div class="row gap-8">
+          <input type="password" id="ghTokenInput" placeholder="Fine-grained PAT with Contents: write (browser only)" autocomplete="off">
+          <button class="btn" id="btnSaveGhToken">Save token</button>
+        </div>
+        <button class="btn primary" id="btnCommitVideo" disabled style="margin-top:8px">Commit video to repo (exports/)</button>
+        <p class="small hint">Uploads via GitHub API to <code>exports/</code> in suryasticsai/muzilyrical. The token stays in this browser and is only sent to api.github.com.</p>
+      </div>
     </div>
 
     <div class="section meta-card">
@@ -422,14 +462,12 @@
     <div class="footer-top">
       <img class="footer-logo" src="assets/muzilyrical-logo.svg" alt="Muzilyrical logo">
       <div class="footer-maker">
-        <div class="footer-name">Sai Varakala ☀️</div>
-        <div class="footer-title">Techno Agilist &amp; Dev Engineer · Strategic Consultant · Tata Consultancy Services</div>
+        <div class="footer-name">Muzilyrical</div>
+        <div class="footer-title">Audio Video Lyrical Studio</div>
       </div>
     </div>
     <p class="footer-about">
-      Maker of <em>Muzilyrical</em> — an Audio Video Lyrical Studio for composers and lyricists.<br>
-      6+ years of experience at Tata Consultancy Services. SAFe Scrum Master &amp; Techno Agilist.<br>
-      <strong>Star me on GitHub:</strong> <a href="https://github.com/suryasticsai" target="_blank" rel="noopener">@suryasticsai</a>
+      Paste Suno links, sync lyrics to the voice, and export lyrical videos for YouTube, Shorts and Instagram — 100% in your browser.
     </p>
     <div class="footer-links">
       <a class="footer-link" href="https://github.com/suryasticsai" target="_blank" rel="noopener">GitHub</a>
@@ -491,12 +529,13 @@
 </div>
 
 <script type="module">
-import { loadConfig, saveConfig, songFolder, addSong, updateSong, loadSongs, removeSong, db } from './js/config.js';
+import { loadConfig, saveConfig, songFolder, addSong, updateSong, loadSongs, removeSong, db, listDrafts, saveDraft, deleteDraft } from './js/config.js';
 import { extractSongUuids } from './js/links.js';
 import { downloadSong, importMp3File, saveAudioToDownloads, setToast, setNotify } from './js/download.js';
 import { cleanLyrics, toLrc, toSrt, toTxt, downloadText, autoSpaceLines, raginaEnhance } from './js/lyrics.js';
 import { analyzeVoice, assignLinesSmart, assignSmartWithCues, parseLyricsSmart, evenTimedLines } from './js/voice.js';
 import { getSunoApiKey, setSunoApiKey, testSunoApiKey } from './js/sunoapi.js';
+import { getStoredGhToken, setStoredGhToken, commitVideoToRepo } from './js/github.js';
 
 const ICON = {
   download: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0l-4-4m4 4l4-4"/><path d="M4 17v2a1 1 0 001 1h14a1 1 0 001-1v-2"/></svg>',
@@ -548,6 +587,35 @@ function renderSongs() {
   if (!songs.length) { list.innerHTML = '<div class="empty">No songs yet. Paste links above or import MP3s into individual entries.</div>'; return; }
   list.innerHTML = songs.map(s => songCardHtml(s)).join('');
   bindSongCards();
+  if (typeof renderLibrary === 'function') renderLibrary();
+}
+
+function renderLibrary() {
+  const grid = $('#libraryGrid');
+  if (!grid) return;
+  const ready = songs.filter(s => s.status === 'downloaded');
+  if (!ready.length) { grid.innerHTML = '<div class="empty">No downloaded songs yet. Add one in the Inbox tab.</div>'; return; }
+  grid.innerHTML = ready.map(s => {
+    const n = (s.lines || []).length;
+    return `<div class="lib-card">
+      <img class="lib-cover" src="${escapeHtml(s.coverUrl || '')}" alt="" onerror="this.style.display='none'">
+      <div class="lib-meta">
+        <div class="lib-title">${escapeHtml(s.title || 'Untitled')}</div>
+        <div class="muted">${escapeHtml(s.handle ? '@' + s.handle : (s.author || config.author || 'Artist'))} · ${s.duration ? fmtT(s.duration) : ''} · ${n} lyric lines${n ? ' · synced ✓' : ''}</div>
+      </div>
+      <div class="song-actions">
+        <button class="btn small primary" data-open="${s.id}">Open in Studio</button>
+        <button class="btn small danger" data-libdel="${s.id}">Delete</button>
+      </div>
+    </div>`;
+  }).join('');
+  grid.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () => openSongInStudio(b.dataset.open)));
+  grid.querySelectorAll('[data-libdel]').forEach(b => b.addEventListener('click', async () => {
+    await removeSong(b.dataset.libdel);
+    songs = await loadSongs();
+    renderSongs(); renderLibrary(); refreshStudioSelect();
+    notify('Song deleted from library.', 'success', true);
+  }));
 }
 
 function songCardHtml(s) {
@@ -857,6 +925,59 @@ $('#btnClearLyrics')?.addEventListener('click', async () => {
   notify('Lyrics cleared. Paste new basic lyrics or tap Auto-sync again.', 'success', true);
 });
 
+/* ---------- Drafts: named snapshots of timing + look + text per song ---------- */
+let currentDrafts = [];
+async function refreshDraftList() {
+  const sel = $('#draftSelect');
+  if (!sel) return;
+  const songId = currentSongId || $('#studioSong')?.value || '';
+  currentDrafts = songId ? await listDrafts(songId).catch(() => []) : [];
+  sel.innerHTML = currentDrafts.length
+    ? currentDrafts.map(d => `<option value="${d.id}">${escapeHtml(d.name)} · ${new Date(d.createdAt).toLocaleString()}</option>`).join('')
+    : '<option value="">No drafts saved for this song yet</option>';
+}
+$('#btnSaveDraft')?.addEventListener('click', async () => {
+  const song = songs.find(s => s.id === currentSongId);
+  if (!song) { notify('⚠️ Load a song into Studio first.', 'warn', true); return; }
+  const name = $('#draftName').value.trim() || ('Draft ' + new Date().toLocaleTimeString());
+  const draft = await saveDraft({
+    songId: song.id, name,
+    data: {
+      lines: JSON.parse(JSON.stringify(Studio.lines)),
+      settings: readVideoSettings(),
+      videoMeta: { title: $('#vidTitle').value, artist: $('#vidArtist').value, handle: $('#vidHandle').value },
+      lyricsRaw: $('#studioLyricsInput').value || ''
+    }
+  });
+  $('#draftName').value = '';
+  await refreshDraftList();
+  $('#draftSelect').value = draft.id;
+  notify(`Draft “${name}” saved. Everything also auto-saves as you edit.`, 'success', true);
+});
+$('#btnLoadDraft')?.addEventListener('click', async () => {
+  const d = currentDrafts.find(x => x.id === $('#draftSelect').value);
+  if (!d) { notify('⚠️ No draft selected — save one first.', 'warn', true); return; }
+  const data = d.data || {};
+  if (data.lyricsRaw) $('#studioLyricsInput').value = data.lyricsRaw;
+  applyVideoSettings(data.settings || {});
+  if (data.videoMeta) {
+    $('#vidTitle').value = data.videoMeta.title || '';
+    $('#vidArtist').value = data.videoMeta.artist || '';
+    $('#vidHandle').value = data.videoMeta.handle || '';
+  }
+  syncVideoSettings();
+  Studio.setLines(JSON.parse(JSON.stringify(data.lines || [])));
+  notify(`Draft “${d.name}” loaded. Undo (Ctrl+Z) returns to before it.`, 'success', true);
+});
+$('#btnDeleteDraft')?.addEventListener('click', async () => {
+  const id = $('#draftSelect').value;
+  const d = currentDrafts.find(x => x.id === id);
+  if (!d) { notify('⚠️ No draft selected to delete.', 'warn', true); return; }
+  await deleteDraft(id);
+  await refreshDraftList();
+  notify(`Draft “${d.name}” deleted.`, 'success', true);
+});
+
 /* ---------- parse links ---------- */
 $('#btnParseLinks').addEventListener('click', async () => {
   const uuids = extractSongUuids($('#pasteLinks').value);
@@ -939,6 +1060,7 @@ function updateStudioDownloadLink(song) {
 $('#studioSong').addEventListener('change', () => {
   const song = songs.find(s => s.id === $('#studioSong').value);
   updateStudioDownloadLink(song);
+  refreshDraftList();
 });
 
 async function loadSongIntoStudio(song) {
@@ -983,6 +1105,7 @@ async function loadSongIntoStudio(song) {
     renderLyricEditor(song);
   }
   updateStudioDownloadLink(song);
+  refreshDraftList();
 }
 
 async function openSongInStudio(songId) {
@@ -1153,6 +1276,7 @@ function bindClipDrag(clip, line, dur) {
   const showTip = (txt, x01) => { const t = tip(); if (!t) return; t.style.display = 'block'; t.textContent = txt; t.style.left = `${Math.min(94, Math.max(4, x01 * 100))}%`; };
   clip.addEventListener('pointerdown', (e) => {
     selectLine(line.id);
+    Studio.commitHistory(); // one undo step per drag
     const edge = (e.target && e.target.dataset) ? (e.target.dataset.edge || '') : '';
     drag = { x0: e.clientX, start: line.start, end: line.end, edge, moved: false };
     window.__syncDragging = true;
@@ -1236,6 +1360,7 @@ function renderLyricEditorByLines(lines, activeIdx) {
         const idx = Studio.lines.indexOf(line);
         const delta = val - line.start;
         if (delta) {
+          Studio.commitHistory();
           Studio.lines.forEach((o, j) => {
             if (j >= idx) { o.start = Math.max(0, o.start + delta); o.end = Math.max(o.start + 0.3, o.end + delta); }
           });
@@ -1245,6 +1370,7 @@ function renderLyricEditorByLines(lines, activeIdx) {
         return;
       }
       if (field === 'end' && $('#rippleToggle')?.checked) {
+        Studio.commitHistory();
         // Editing an end: following lines ripple by the same delta and chain neatly
         const idx = Studio.lines.indexOf(line);
         const delta = val - line.end;
@@ -1275,7 +1401,7 @@ function renderLyricEditorByLines(lines, activeIdx) {
   container.querySelectorAll('.lyric-text-input').forEach(inp => {
     inp.addEventListener('change', (e) => {
       const line = (window.__studioLines__ || []).find(x => x.id === inp.dataset.id);
-      if (line) { line.text = inp.value; Studio.saveLines(); Studio.drawPreview(); }
+      if (line) { Studio.commitHistory(); line.text = inp.value; Studio.saveLines(); Studio.drawPreview(); }
     });
   });
   container.querySelectorAll('input[data-id]').forEach(inp => inp.addEventListener('focus', () => selectLine(inp.dataset.id)));
@@ -1326,11 +1452,15 @@ function syncVideoSettings() {
   $('#titleSizeVal').textContent = `${$('#titleSize').value}%`;
   $('#lyricSizeVal').textContent = `${$('#lyricSize').value}%`;
   const song = songs.find(x => x.id === currentSongId);
-  if (song) updateSong(song.id, { videoSettings: s }).catch(() => {});
+  if (song) updateSong(song.id, { videoSettings: s }).then(() => Studio.onAutosave?.()).catch(() => {});
+  Studio._suppressNextPush = false; // settings commits don't consume the next line-edit undo step
 }
-['vizStyle','fxStyle','vizColor','bgMode','vidFont','lyricStyle','lyricAnim','coverShape','lyricPos'].forEach(id => $('#' + id)?.addEventListener('change', syncVideoSettings));
+['vizStyle','fxStyle','vizColor','bgMode','vidFont','lyricStyle','lyricAnim','coverShape','lyricPos'].forEach(id => $('#' + id)?.addEventListener('change', () => { Studio.commitHistory(); syncVideoSettings(); }));
 ['vidTitle','vidArtist','vidHandle'].forEach(id => $('#' + id)?.addEventListener('input', syncVideoSettings));
-['coverSize','titleSize','lyricSize'].forEach(id => $('#' + id)?.addEventListener('input', syncVideoSettings));
+['coverSize','titleSize','lyricSize'].forEach(id => {
+  $('#' + id)?.addEventListener('pointerdown', () => Studio.commitHistory());
+  $('#' + id)?.addEventListener('input', syncVideoSettings);
+});
 
 /* HyperFrames-inspired one-tap looks: deterministic bundles applied to the same controls */
 const TEMPLATES = {
@@ -1526,6 +1656,7 @@ $('#btnSetFirstLine')?.addEventListener('click', async () => {
   if (firstIdx < 0) { notify('⚠️ No sung lyric lines yet — paste lyrics and Auto-sync first.', 'warn', true); return; }
   const delta = v - lines[firstIdx].start;
   if (Math.abs(delta) < 0.005) { notify(`First line already starts at ${fmtT(v)}.`, 'info', true); return; }
+  Studio.commitHistory();
   lines.forEach((l, j) => {
     if (j === 0 && l.kind === 'music') { l.end = Math.max(l.end + delta, v); }
     else { l.start = Math.max(0, l.start + delta); l.end = Math.max(l.start + 0.3, l.end + delta); }
@@ -1559,6 +1690,7 @@ $('#btnRaginaTiming')?.addEventListener('click', async () => {
     notify(`Timing already aligned — first line at ${fmtT(firstLyric.start)} matches ${how}.`, 'success', true);
     return;
   }
+  Studio.commitHistory();
   Studio.lines.forEach((l, j) => {
     if (j === 0 && l.kind === 'music') { l.end = Math.max(l.end + delta, target); }
     else { l.start = Math.max(0, l.start + delta); l.end = Math.max(l.start + 0.3, l.end + delta); }
@@ -1675,6 +1807,25 @@ $('#btnCleanSymbols')?.addEventListener('click', () => {
 $('#btnPlay').addEventListener('click', () => { if (Studio.isPlaying) Studio.pause(); else Studio.play(); });
 $('#btnPause').addEventListener('click', () => Studio.pause());
 $('#btnStop').addEventListener('click', () => Studio.stop());
+$('#btnUndo')?.addEventListener('click', () => Studio.undo());
+$('#btnRedo')?.addEventListener('click', () => Studio.redo());
+Studio.onHistoryChange = (canUndo, canRedo) => {
+  const u = $('#btnUndo'), r = $('#btnRedo');
+  if (u) u.disabled = !canUndo;
+  if (r) r.disabled = !canRedo;
+};
+Studio.onAutosave = () => {
+  const el = $('#autosaveStatus');
+  if (el) el.textContent = 'Auto-saved ' + new Date().toLocaleTimeString() + ' ✓';
+};
+window.addEventListener('keydown', (e) => {
+  if (!(e.ctrlKey || e.metaKey)) return;
+  const tag = (document.activeElement?.tagName || '');
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+  const k = e.key.toLowerCase();
+  if (k === 'z' && !e.shiftKey) { e.preventDefault(); Studio.undo(); }
+  else if ((k === 'y') || (k === 'z' && e.shiftKey)) { e.preventDefault(); Studio.redo(); }
+});
 Studio.onPlayState = (playing) => {
   $('#btnPlay').innerHTML = playing ? '❚❚ Pause' : '▶ Play';
   const mp = $('#miniPlay'); if (mp) mp.textContent = playing ? '❚❚' : '▶';
@@ -1705,6 +1856,9 @@ Studio.onTimeUpdate = (ct) => {
   if (act !== lastActIdx || now - lastEditorRender > 500) {
     lastActIdx = act; lastEditorRender = now;
     renderLyricEditorByLines(Studio.lines, act);
+    if (act >= 0 && Studio.lines[act]) {
+      document.querySelector(`.lyric-line[data-id="${Studio.lines[act].id}"]`)?.scrollIntoView({ block: 'nearest' });
+    }
   }
 };
 
@@ -1747,6 +1901,7 @@ $('#btnExportRecord').addEventListener('click', async () => {
   if (!song) { toast('Load a song in Studio first'); return; }
   const length = $('#expLength').value;
   const aspect = $('#expAspect').value;
+  const quality = $('#expQuality')?.value || '1080p';
   const fade = Number($('#expFade').value || 1);
   const lines = Studio.lines || [];
   const cover = Exporter.coverImg ? await coverBlobFromImg() : null;
@@ -1756,10 +1911,23 @@ $('#btnExportRecord').addEventListener('click', async () => {
   $('#btnExportStop').disabled = false;
   $('#expProgress').style.display = 'block';
   $('#btnExportDownload').style.display = 'none';
+  const expPrev = $('#expPreview');
+  if (expPrev) {
+    expPrev.style.display = 'block';
+    Exporter.onFrame = (src) => {
+      try {
+        if (expPrev.width !== src.width) { expPrev.width = src.width; expPrev.height = src.height; }
+        expPrev.getContext('2d').drawImage(src, 0, 0, expPrev.width, expPrev.height);
+      } catch (_) {}
+    };
+  }
+  const exportStartedAt = performance.now();
 
   Exporter.onProgress = (p) => {
     $('#expProgressBar').style.width = `${Math.round(p * 100)}%`;
-    $('#expProgressText').textContent = `${Math.round(p * 100)}%`;
+    const elapsed = (performance.now() - exportStartedAt) / 1000;
+    const remain = p > 0.02 ? Math.max(0, Math.round(elapsed * (1 - p) / p)) : null;
+    $('#expProgressText').textContent = `${Math.round(p * 100)}%${remain != null ? ' · ~' + remain + 's left' : ''}`;
   };
   Exporter.onFinished = () => {
     $('#btnExportRecord').disabled = false;
@@ -1777,9 +1945,15 @@ $('#btnExportRecord').addEventListener('click', async () => {
     Exporter.currentArtist = $('#vidArtist')?.value.trim() || config.author;
     Exporter.currentHandle = $('#vidHandle')?.value.trim() || '';
     Exporter.currentLines = lines;
-    const res = await Exporter.start({ song, lines, aspect, coverBlob: cover, length, fade, settings: readVideoSettings() });
+    const res = await Exporter.start({ song, lines, aspect, quality, coverBlob: cover, length, fade, settings: readVideoSettings() });
     exportBlob = res.blob;
-    exportName = `${safeName(song.title || 'song')}_${aspect}.webm`;
+    exportName = `${safeName(song.title || 'song')}_${aspect}_${quality}.${res.ext || 'webm'}`;
+    const commitBtn = $('#btnCommitVideo'); if (commitBtn) commitBtn.disabled = false;
+    if (res.ext === 'webm') {
+      notify('⚠️ MP4 recording is not supported in this browser, so this export is <b>WebM</b> (YouTube/Shorts accept it; convert for Instagram if needed).', 'warn', true);
+    } else {
+      notify(`✅ Exported <b>${exportName}</b> (${quality}).`, 'success', true);
+    }
     buildYoutubeMetadata(song, lines);
   } catch (e) {
     $('#btnExportRecord').disabled = false;
@@ -1791,6 +1965,31 @@ $('#btnExportStop').addEventListener('click', () => Exporter.stop());
 $('#btnExportDownload').addEventListener('click', () => {
   Exporter.downloadVideo(exportBlob, exportName);
   toast('Video downloaded');
+});
+
+/* GitHub token (browser-local) + commit exported video into repo exports/ */
+{
+  const saved = getStoredGhToken();
+  if (saved) $('#ghTokenInput').value = saved;
+}
+$('#btnSaveGhToken')?.addEventListener('click', () => {
+  setStoredGhToken($('#ghTokenInput').value);
+  notify('Token saved in this browser only.', 'success', true);
+});
+$('#btnCommitVideo')?.addEventListener('click', async () => {
+  if (!exportBlob) { notify('⚠️ Record a video first.', 'warn', true); return; }
+  const token = getStoredGhToken() || $('#ghTokenInput').value.trim();
+  if (!token) { notify('⚠️ Paste a GitHub fine-grained PAT with <b>Contents: write</b> for suryasticsai/muzilyrical, save it, then commit.', 'warn', true); return; }
+  const btn = $('#btnCommitVideo'); const orig = btn.textContent;
+  btn.disabled = true; btn.textContent = 'Uploading to repo…';
+  try {
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+    const path = `exports/${stamp}_${exportName}`;
+    const r = await commitVideoToRepo({ token, path, blob: exportBlob, message: `Exported lyrical video ${exportName}` });
+    notify(`✅ Video saved into repo: <a href="${r.url}" target="_blank" rel="noopener">view file</a>`, 'success', true);
+  } catch (e) {
+    notify(`❌ Repo commit failed: ${escapeHtml(e.message)}`, 'error', true);
+  } finally { btn.disabled = false; btn.textContent = orig; }
 });
 
 async function coverBlobFromImg() {
@@ -1846,6 +2045,7 @@ function switchTab(name) {
   document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === name));
   document.querySelectorAll('.tabpanel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + name));
   if (name !== 'studio') $('#miniPlayer')?.classList.remove('show');
+  if (name === 'library') renderLibrary();
   if (name === 'studio') { try { Studio.resize(); } catch (_) {} }
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }

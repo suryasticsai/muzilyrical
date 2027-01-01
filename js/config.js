@@ -33,7 +33,7 @@ export function ymlStringify(obj) {
 
 /* ---------------- IndexedDB ---------------- */
 const DB_NAME = 'muzilyrical';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 export function openDb() {
   return new Promise((resolve, reject) => {
@@ -43,6 +43,7 @@ export function openDb() {
       if (!db.objectStoreNames.contains('config')) db.createObjectStore('config', { keyPath: 'k' });
       if (!db.objectStoreNames.contains('songs')) db.createObjectStore('songs', { keyPath: 'id' });
       if (!db.objectStoreNames.contains('meta')) db.createObjectStore('meta', { keyPath: 'k' });
+      if (!db.objectStoreNames.contains('drafts')) db.createObjectStore('drafts', { keyPath: 'id' });
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
@@ -166,4 +167,24 @@ export async function loadSongs() {
 
 export async function removeSong(id) {
   await db.del('songs', id);
+}
+
+/* ---------------- Drafts (named snapshots per song) ---------------- */
+export async function listDrafts(songId) {
+  const all = await db.all('drafts').catch(() => []);
+  return all.filter(d => d.songId === songId).sort((a, b) => b.createdAt - a.createdAt);
+}
+
+export async function saveDraft(draft) {
+  const d = {
+    id: 'draft_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+    createdAt: Date.now(),
+    ...draft
+  };
+  await db.set('drafts', d);
+  return d;
+}
+
+export async function deleteDraft(id) {
+  await db.del('drafts', id);
 }

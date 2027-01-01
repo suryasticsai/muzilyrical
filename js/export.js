@@ -2,16 +2,23 @@
 import { drawVideoFrame, VIDEO_DEFAULTS } from './frame.js';
 import { normalizeAudioBlob } from './config.js';
 
-const RES = {
-  '16:9': { w: 1280, h: 720 },
-  '9:16': { w: 1080, h: 1920 },
-  '1:1': { w: 1080, h: 1080 }
+const RES_BY_Q = {
+  '1080p': { '16:9': [1920, 1080], '9:16': [1080, 1920], '1:1': [1080, 1080] },
+  '720p': { '16:9': [1280, 720], '9:16': [720, 1280], '1:1': [720, 720] },
+  '480p': { '16:9': [854, 480], '9:16': [480, 854], '1:1': [480, 480] }
 };
+const BITRATES = {
+  '1080p': { v: 8000000, a: 192000 },
+  '720p': { v: 4000000, a: 128000 },
+  '480p': { v: 1500000, a: 96000 }
+};
+// Prefer MP4 (H.264) where the browser supports MediaRecorder MP4; else WebM.
+const MIME_PREFS = ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
 
 export const Exporter = {
   canvas: null, ctx: null, stream: null, recorder: null,
   audio: null, chunks: [], duration: 0,
-  onProgress: null, onFinished: null,
+  onProgress: null, onFinished: null, onFrame: null,
   settings: { ...VIDEO_DEFAULTS },
   waveObj: null, bgImg: null, coverImg: null,
   currentTitle: '', currentArtist: '', currentHandle: '', currentLines: [],
@@ -32,11 +39,13 @@ export const Exporter = {
     } catch (_) { return null; }
   },
 
-  start({ song, lines, aspect, coverBlob, length = 'full', fade = 1, settings }) {
+  start({ song, lines, aspect, quality = '1080p', coverBlob, length = 'full', fade = 1, settings }) {
     this.settings = { ...VIDEO_DEFAULTS, ...(settings || {}) };
     this.currentLines = lines || this.currentLines || [];
+    this.quality = RES_BY_Q[quality] ? quality : '1080p';
     return new Promise((resolve, reject) => {
-      const res = RES[aspect] || RES['16:9'];
+      const [rw, rh] = (RES_BY_Q[this.quality] || RES_BY_Q['1080p'])[aspect] || RES_BY_Q[this.quality]['16:9'];
+      const res = { w: rw, h: rh };
       this.canvas = document.createElement('canvas');
       this.canvas.width = res.w;
       this.canvas.height = res.h;
@@ -49,10 +58,12 @@ export const Exporter = {
       let recordSec = (length === 'full' ? song.duration || audio.duration : Number(length));
       if (!recordSec || !isFinite(recordSec)) recordSec = 60;
 
-      const mime = MediaRecorder.isTypeSupported('video/webm; codecs=vp9')
-        ? 'video/webm; codecs=vp9'
-        : (MediaRecorder.isTypeSupported('video/webm') ? 'video/webm' : null);
+      const mime = (typeof MediaRecorder !== 'undefined')
+        ? MIME_PREFS.find(p => { try { return MediaRecorder.isTypeSupported(p); } catch (_) { return false; } })
+        : null;
       if (!mime) return reject(new Error('MediaRecorder not supported in this browser'));
+      const ext = mime.includes('mp4') ? 'mp4' : 'webm';
+      this.mime = mime; this.ext = ext;
 
       audio.addEventListener('loadedmetadata', async () => {
         if (length === 'full') recordSec = audio.duration;
@@ -71,18 +82,20 @@ export const Exporter = {
           if (at) this.stream.addTrack(at);
           this._ac.resume?.();
         } catch (e) { /* fall back to silent video; audio still plays audibly */ }
+        const br = BITRATES[this.quality] || BITRATES['1080p'];
         try {
-          this.recorder = new MediaRecorder(this.stream, { mimeType: mime });
+          this.recorder = new MediaRecorder(this.stream, { mimeType: mime, videoBitsPerSecond: br.v, audioBitsPerSecond: br.a });
         } catch (e) {
-          this.recorder = new MediaRecorder(this.stream);
+          try { this.recorder = new MediaRecorder(this.stream, { mimeType: mime }); }
+          catch (e2) { this.recorder = new MediaRecorder(this.stream); }
         }
         this.chunks = [];
         this.recorder.ondataavailable = (e) => { if (e.data.size) this.chunks.push(e.data); };
         this.recorder.onstop = async () => {
-          const blob = new Blob(this.chunks, { type: mime });
+          const blob = new Blob(this.chunks, { type: mime.split(';')[0] });
           audio.pause();
           URL.revokeObjectURL(audio.src);
-          resolve({ blob, aspect, res, duration: recordSec });
+          resolve({ blob, aspect, res, duration: recordSec, ext, quality: this.quality, mime });
         };
         this.recorder.onerror = (e) => reject(e.error || new Error('Recorder error'));
 
@@ -106,6 +119,7 @@ export const Exporter = {
       if (!this.recorder || this.recorder.state === 'inactive') return;
       const t = this.audio.currentTime;
       this.drawFrame(t, recordSec, fade);
+      try { this.onFrame?.(this.canvas); } catch (_) {}
       if (t < recordSec - 0.05) {
         this.rafId = requestAnimationFrame(draw);
         if (this.onProgress) this.onProgress(t / recordSec);

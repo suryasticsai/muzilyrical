@@ -21,6 +21,9 @@ export const Studio = {
   onLineChange: null,  // callback(lines)
   onPlayState: null,   // callback(isPlaying)
   onError: null,       // callback(message)
+  onHistoryChange: null, // callback(canUndo, canRedo)
+  onAutosave: null,    // callback()
+  undoStack: [], redoStack: [], _suppressNextPush: false, _restoring: false,
   // Shortwave-style preview state
   waveCanvas: null, waveCtx: null, waveW: 0, waveH: 0,
   settings: { ...VIDEO_DEFAULTS },
@@ -72,6 +75,7 @@ export const Studio = {
       if (!this.selectedLineId) return;
       const line = this.lines.find(l => l.id === this.selectedLineId);
       if (!line) return;
+      this.commitHistory(); // one undo step for the whole telop drag
       const p = telopPos(e);
       telopDrag = { x: p.x, y: p.y, dx: line.dx || 0, dy: line.dy || 0, line };
       try { this.canvas.setPointerCapture(e.pointerId); } catch (_) {}
@@ -132,6 +136,8 @@ export const Studio = {
     try { this.stop(); } catch (_) {}
     this.maxDuration = song.duration || 0;
     this.selectedLineId = null;
+    this.undoStack = []; this.redoStack = []; this._suppressNextPush = false;
+    this.onHistoryChange?.(false, false);
     // Normalize MIME (m4a blobs from CloudFront arrive as octet-stream, which
     // some Android browsers refuse to play through <audio>)
     const blob = normalizeAudioBlob(song.mp3Blob, song.mp3Name);
@@ -423,7 +429,51 @@ export const Studio = {
     }
     this.clampLines();
   },
+  /* ---------- undo / redo history (snapshots of lines + look + text) ---------- */
+  _cloneState() {
+    return JSON.parse(JSON.stringify({ lines: this.lines, settings: this.settings, videoMeta: this.videoMeta }));
+  },
+  _pushHistory() {
+    if (this._restoring) return;
+    this.undoStack.push(this._cloneState());
+    if (this.undoStack.length > 60) this.undoStack.shift();
+    this.redoStack.length = 0;
+    this.onHistoryChange?.(this.undoStack.length > 0, this.redoStack.length > 0);
+  },
+  _maybePush() {
+    if (this._suppressNextPush) { this._suppressNextPush = false; return; }
+    this._pushHistory();
+  },
+  /* Call BEFORE direct mutations (ripple shifts etc.) so undo returns to the pre-edit state */
+  commitHistory() {
+    this._pushHistory();
+    this._suppressNextPush = true;
+  },
+  _restore(s) {
+    this._restoring = true;
+    this.lines = (s.lines || []).map(l => ({ ...l }));
+    this.settings = { ...this.settings, ...(s.settings || {}) };
+    this.videoMeta = { ...(s.videoMeta || {}) };
+    this._restoring = false;
+    this.clampLines();
+    if (this.onLineChange) this.onLineChange([...this.lines]);
+    this.saveLines();
+    this.drawPreview();
+    this.onHistoryChange?.(this.undoStack.length > 0, this.redoStack.length > 0);
+  },
+  undo() {
+    if (!this.undoStack.length) return;
+    this.redoStack.push(this._cloneState());
+    this._restore(this.undoStack.pop());
+  },
+  redo() {
+    if (!this.redoStack.length) return;
+    this.undoStack.push(this._cloneState());
+    this._restore(this.redoStack.pop());
+  },
+
   setLines(lines) {
+    this._maybePush();
     this.lines = lines.map((l, i) => ({
       id: l.id || `line_${i}`,
       text: l.text || '',
@@ -438,6 +488,7 @@ export const Studio = {
     this.drawPreview();
   },
   addLine(text = '') {
+    this._maybePush();
     const t = this.audio ? this.audio.currentTime : 0;
     const line = { id: 'line_' + Date.now(), text, start: t, end: t + 4 };
     this.lines.push(line);
@@ -448,6 +499,7 @@ export const Studio = {
   updateLine(id, patch) {
     const line = this.lines.find(l => l.id === id);
     if (!line) return;
+    this._maybePush();
     Object.assign(line, patch);
     this.lines.sort((a, b) => a.start - b.start);
     this.clampLines();
@@ -456,6 +508,7 @@ export const Studio = {
     this.drawPreview();
   },
   removeLine(id) {
+    this._maybePush();
     this.lines = this.lines.filter(l => l.id !== id);
     if (this.onLineChange) this.onLineChange([...this.lines]);
     this.saveLines();
@@ -471,7 +524,11 @@ export const Studio = {
   saveLines() {
     this.clampLines();
     if (this.currentSong) {
-      updateSong(this.currentSong.id, { lines: this.lines }).catch(() => {});
+      updateSong(this.currentSong.id, { lines: this.lines })
+        .then(() => this.onAutosave?.())
+        .catch(() => {});
+    } else {
+      this.onAutosave?.();
     }
   },
 
