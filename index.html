@@ -151,7 +151,7 @@
     </div>
 
     <div class="studio-grid">
-      <div class="section" style="padding:0; display:flex; flex-direction:column; gap:10px">
+      <div class="section studio-left" style="padding:0; display:flex; flex-direction:column; gap:10px">
         <div class="preview-wrap" id="previewWrap" style="--r:16/9">
           <canvas id="stage"></canvas>
           <div id="playhead"></div>
@@ -438,6 +438,15 @@
 <!-- Closable notification system -->
 <div id="notify-container" style="position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:2000;display:flex;flex-direction:column;gap:8px;pointer-events:none"></div>
 <div class="toast" id="toast"></div>
+
+<!-- Sticky mini-player: appears when the Studio preview is scrolled out of view -->
+<div id="miniPlayer">
+  <canvas id="miniStage" width="240" height="135"></canvas>
+  <button class="btn small mini-btn" id="miniPlay" aria-label="Play or pause">▶</button>
+  <input type="range" id="miniSeek" min="0" max="1000" value="0" aria-label="Seek (mini)">
+  <span class="seek-time" id="miniTime">0:00</span>
+  <button class="btn small mini-btn" id="miniClose" aria-label="Hide mini player">✕</button>
+</div>
 
 <!-- RAGina AI chatbot widget -->
 <button id="ragina-fab" title="Ask RAGina AI"><span style="font-size:1.4rem">✨</span><span class="fab-label">RAGina</span></button>
@@ -1552,7 +1561,10 @@ $('#btnApplyLrc')?.addEventListener('click', async () => {
 $('#btnPlay').addEventListener('click', () => { if (Studio.isPlaying) Studio.pause(); else Studio.play(); });
 $('#btnPause').addEventListener('click', () => Studio.pause());
 $('#btnStop').addEventListener('click', () => Studio.stop());
-Studio.onPlayState = (playing) => { $('#btnPlay').innerHTML = playing ? '❚❚ Pause' : '▶ Play'; };
+Studio.onPlayState = (playing) => {
+  $('#btnPlay').innerHTML = playing ? '❚❚ Pause' : '▶ Play';
+  const mp = $('#miniPlay'); if (mp) mp.textContent = playing ? '❚❚' : '▶';
+};
 Studio.onError = (msg) => notify(`❌ ${escapeHtml(msg)}<br><small>Tip: use the repo-library copy (Actions-fetched .m4a) or re-upload as MP3.</small>`, 'error', true);
 let lastActIdx = -2, lastEditorRender = 0;
 Studio.onTimeUpdate = (ct) => {
@@ -1566,6 +1578,9 @@ Studio.onTimeUpdate = (ct) => {
     seekSliderEl.value = Math.round((ct / Studio.duration) * 1000);
     $('#seekCur').textContent = fmtT(ct);
     $('#seekDur').textContent = fmtT(Studio.duration);
+    const ms = $('#miniSeek');
+    if (ms && !window.__miniScrubbing) ms.value = Math.round((ct / Studio.duration) * 1000);
+    const mt = $('#miniTime'); if (mt) mt.textContent = fmtT(ct);
   }
   // Rebuild the line list only when the active line changes (or 2x/sec) — and never
   // while the user is typing in a lyric input (that used to wipe their edits).
@@ -1691,10 +1706,32 @@ function copyText(text, msg) {
 function safeName(s) { return String(s).replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'untitled'; }
 function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":"&#39;" }[c])); }
 
+/* ---------- Sticky mini-player: show when preview scrolled away (Studio tab only) ---------- */
+let miniDismissed = false;
+$('#miniPlay')?.addEventListener('click', () => { if (Studio.isPlaying) Studio.pause(); else Studio.play(); });
+$('#miniClose')?.addEventListener('click', () => { miniDismissed = true; $('#miniPlayer')?.classList.remove('show'); });
+$('#miniSeek')?.addEventListener('pointerdown', () => { window.__miniScrubbing = true; });
+window.addEventListener('pointerup', () => { window.__miniScrubbing = false; });
+$('#miniSeek')?.addEventListener('input', (e) => {
+  const dur = Studio.duration || 0; if (!dur) return;
+  Studio.seek((Number(e.target.value) / 1000) * dur);
+});
+{
+  const pw = $('#previewWrap');
+  if (pw && 'IntersectionObserver' in window) {
+    new IntersectionObserver((entries) => {
+      const e = entries[0];
+      if (e.isIntersecting) { miniDismissed = false; $('#miniPlayer')?.classList.remove('show'); }
+      else if (!miniDismissed && document.querySelector('#tab-studio.active')) { $('#miniPlayer')?.classList.add('show'); }
+    }, { threshold: 0.08 }).observe(pw);
+  }
+}
+
 /* ---------- tab router ---------- */
 function switchTab(name) {
   document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === name));
   document.querySelectorAll('.tabpanel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + name));
+  if (name !== 'studio') $('#miniPlayer')?.classList.remove('show');
   if (name === 'studio') { try { Studio.resize(); } catch (_) {} }
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
@@ -1716,6 +1753,7 @@ window.addEventListener('DOMContentLoaded', async () => {
       audioEl: studioAudio,
       canvas: $('#stage'),
       waveCanvas: $('#waveCanvas'),
+      miniCanvas: $('#miniStage'),
       playhead: $('#playhead'),
       timechip: $('#timeChip')
     });

@@ -28,7 +28,7 @@ export const Studio = {
   coverImg: null, bgImg: null, audioDuration: 0,
 
   /* ---------- init ---------- */
-  init({ audioEl, canvas, waveCanvas, playhead, timechip }) {
+  init({ audioEl, canvas, waveCanvas, miniCanvas, playhead, timechip }) {
     this.audio = audioEl;
     this.playheadEl = playhead;
     this.timeEl = timechip;
@@ -36,10 +36,14 @@ export const Studio = {
     this.ctx = canvas.getContext('2d');
     this.waveCanvas = waveCanvas || null;
     this.waveCtx = this.waveCanvas ? this.waveCanvas.getContext('2d') : null;
+    this.miniCanvas = miniCanvas || null;
+    this.miniCtx = this.miniCanvas ? this.miniCanvas.getContext('2d') : null;
 
     this.audio.addEventListener('loadedmetadata', () => {
       this.duration = this.audio.duration;
+      this.maxDuration = Math.max(this.maxDuration || 0, this.duration || 0);
       this.drawWaveform();
+      this.drawPreview();
     });
     this.audio.addEventListener('timeupdate', () => this.onTime());
     this.audio.addEventListener('ended', () => { this.isPlaying = false; this.onPlayState?.(false); this._stopKaraokeSource(); this.drawPlayhead(); this.drawPreview(); });
@@ -126,6 +130,8 @@ export const Studio = {
   async loadSong(song) {
     if (!song.mp3Blob) throw new Error('No MP3 for this song');
     try { this.stop(); } catch (_) {}
+    this.maxDuration = song.duration || 0;
+    this.selectedLineId = null;
     // Normalize MIME (m4a blobs from CloudFront arrive as octet-stream, which
     // some Android browsers refuse to play through <audio>)
     const blob = normalizeAudioBlob(song.mp3Blob, song.mp3Name);
@@ -152,6 +158,7 @@ export const Studio = {
     if (buf) {
       this.decodedBuffer = buf;
       this.audioDuration = buf.duration;
+      this.maxDuration = Math.max(this.maxDuration || 0, buf.duration || 0);
       this.waveData = this.downsample(buf.getChannelData(0), 600);
     } else {
       // Fallback: pseudo-waveform so UI/playback still work; voice analysis unavailable
@@ -242,7 +249,7 @@ export const Studio = {
   drawPreview() {
     if (!this.ctx || !this.width || !this.height) return;
     const song = this.currentSong || {};
-    drawVideoFrame(this.ctx, {
+    const opts = {
       w: this.width, h: this.height,
       t: this.audio ? this.audio.currentTime : 0,
       total: this.duration || song.duration || 0,
@@ -255,7 +262,14 @@ export const Studio = {
       coverImg: this.coverImg, bgImg: this.bgImg,
       settings: this.settings,
       wave: this.waveData ? { data: this.waveData, duration: this.audioDuration || this.duration } : null
-    });
+    };
+    drawVideoFrame(this.ctx, opts);
+    // Sticky mini-player mirror (same frame, smaller canvas)
+    if (this.miniCtx && this.miniCanvas) {
+      const mw = 240, mh = Math.max(80, Math.round(240 * this.height / Math.max(1, this.width)));
+      if (this.miniCanvas.height !== mh || this.miniCanvas.width !== mw) { this.miniCanvas.width = mw; this.miniCanvas.height = mh; }
+      drawVideoFrame(this.miniCtx, { ...opts, w: mw, h: mh });
+    }
   },
 
   /* ---------- playback ---------- */
@@ -367,6 +381,18 @@ export const Studio = {
   },
 
   /* ---------- lyrics timing ---------- */
+  /* Hard clamp: no lyric time may ever exceed the song's real duration. */
+  clampLines() {
+    const dur = this.maxDuration || this.duration || 0;
+    if (!dur || !isFinite(dur)) return;
+    this.lines.sort((a, b) => a.start - b.start);
+    for (const l of this.lines) {
+      l.start = Math.max(0, Math.min(l.start || 0, Math.max(0, dur - 0.1)));
+      l.end = Math.max(l.start + 0.1, Math.min(l.end ?? (l.start + 4), dur));
+      if (l.end > dur) l.end = dur;
+      if (l.end <= l.start) l.end = Math.min(dur, l.start + 0.1);
+    }
+  },
   setLines(lines) {
     this.lines = lines.map((l, i) => ({
       id: l.id || `line_${i}`,
@@ -377,6 +403,7 @@ export const Studio = {
       start: Math.max(0, l.start || 0),
       end: l.end != null ? l.end : (l.start || 0) + 4
     }));
+    this.clampLines();
     if (this.onLineChange) this.onLineChange([...this.lines]);
     this.drawPreview();
   },
@@ -393,8 +420,10 @@ export const Studio = {
     if (!line) return;
     Object.assign(line, patch);
     this.lines.sort((a, b) => a.start - b.start);
+    this.clampLines();
     if (this.onLineChange) this.onLineChange([...this.lines]);
     this.saveLines();
+    this.drawPreview();
   },
   removeLine(id) {
     this.lines = this.lines.filter(l => l.id !== id);
@@ -410,6 +439,7 @@ export const Studio = {
     }
   },
   saveLines() {
+    this.clampLines();
     if (this.currentSong) {
       updateSong(this.currentSong.id, { lines: this.lines }).catch(() => {});
     }

@@ -312,3 +312,18 @@ input[type="range"] { padding: 0; accent-color: var(--accent); }
 #syncDragTip { position: absolute; top: 2px; transform: translateX(-50%); background: #0f766e; color: #fff; font-size: 0.65rem; font-weight: 700; padding: 3px 9px; border-radius: 6px; font-family: ui-monospace, monospace; pointer-events: none; z-index: 7; box-shadow: 0 4px 12px rgba(0,0,0,0.5); }
 .lyric-line.selected { border-color: #2dd4bf; box-shadow: 0 0 0 1px rgba(45,212,191,0.5); }
 #stage { touch-action: none; }
+
+/* Sticky preview column (desktop) + mini-player bar (when scrolled away) */
+@media (min-width: 760px) {
+  .studio-left { position: sticky; top: 76px; align-self: start; max-height: calc(100vh - 92px); overflow-y: auto; }
+}
+#miniPlayer {
+  position: fixed; left: 12px; right: 84px; bottom: 12px; z-index: 900;
+  display: none; align-items: center; gap: 10px;
+  background: rgba(18, 20, 30, 0.94); border: 1px solid var(--accent); border-radius: 12px;
+  padding: 8px 10px; box-shadow: var(--shadow); backdrop-filter: blur(6px);
+}
+#miniPlayer.show { display: flex; }
+#miniStage { width: 120px; height: auto; aspect-ratio: 16/9; border-radius: 8px; background: #000; flex: none; }
+#miniSeek { flex: 1; accent-color: var(--accent); min-width: 60px; }
+.mini-btn { flex: none; padding: 6px 10px; }
