@@ -23,6 +23,7 @@ export const Studio = {
   onError: null,       // callback(message)
   onHistoryChange: null, // callback(canUndo, canRedo)
   onAutosave: null,    // callback()
+  onGlobalPosChange: null, // callback(globalDx, globalDy)
   undoStack: [], redoStack: [], _suppressNextPush: false, _restoring: false,
   // Shortwave-style preview state
   waveCanvas: null, waveCtx: null, waveW: 0, waveH: 0,
@@ -73,18 +74,35 @@ export const Studio = {
       return { x: r.width ? (e.clientX - r.left) / r.width : 0, y: r.height ? (e.clientY - r.top) / r.height : 0 };
     };
     this.canvas.addEventListener('pointerdown', (e) => {
+      const p = telopPos(e);
+      // Blue global-position handle takes priority (drag = move ALL lyrics' anchor)
+      const baseY = this.settings.lyricPos === 'center' ? 0.52 : this.settings.lyricPos === 'top' ? 0.18 : 0.68;
+      const hx = 0.5 + (this.settings.globalDx || 0), hy = baseY + (this.settings.globalDy || 0);
+      const aspectK = this.height && this.width ? this.width / this.height : 1;
+      if (Math.hypot(p.x - hx, (p.y - hy) * aspectK) < 0.09) {
+        this.commitHistory();
+        telopDrag = { x: p.x, y: p.y, dx: this.settings.globalDx || 0, dy: this.settings.globalDy || 0, line: null, global: true, moved: false };
+        try { this.canvas.setPointerCapture(e.pointerId); } catch (_) {}
+        return;
+      }
       if (!this.selectedLineId) return;
       const line = this.lines.find(l => l.id === this.selectedLineId);
       if (!line) return;
       this.commitHistory(); // one undo step for the whole telop drag
-      const p = telopPos(e);
-      telopDrag = { x: p.x, y: p.y, dx: line.dx || 0, dy: line.dy || 0, line };
+      telopDrag = { x: p.x, y: p.y, dx: line.dx || 0, dy: line.dy || 0, line, moved: false };
       try { this.canvas.setPointerCapture(e.pointerId); } catch (_) {}
     });
     this.canvas.addEventListener('pointermove', (e) => {
       if (!telopDrag) return;
       const p = telopPos(e);
       const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+      if (telopDrag.global) {
+        this.settings.globalDx = clamp(telopDrag.dx + (p.x - telopDrag.x), -0.4, 0.4);
+        this.settings.globalDy = clamp(telopDrag.dy + (p.y - telopDrag.y), -0.4, 0.4);
+        if (Math.abs(p.x - telopDrag.x) + Math.abs(p.y - telopDrag.y) > 0.01) telopDrag.moved = true;
+        this.drawPreview();
+        return;
+      }
       telopDrag.line.dx = clamp(telopDrag.dx + (p.x - telopDrag.x), -0.48, 0.48);
       telopDrag.line.dy = clamp(telopDrag.dy + (p.y - telopDrag.y), -0.55, 0.5);
       if (Math.abs(p.x - telopDrag.x) + Math.abs(p.y - telopDrag.y) > 0.01) telopDrag.moved = true;
@@ -92,10 +110,15 @@ export const Studio = {
     });
     const endTelopDrag = () => {
       if (!telopDrag) return;
+      const wasGlobal = telopDrag.global;
       const l = telopDrag.line;
       const moved = telopDrag.moved;
       telopDrag = null;
       if (moved) this._telopDraggedAt = Date.now();
+      if (wasGlobal) {
+        this.onGlobalPosChange?.(this.settings.globalDx || 0, this.settings.globalDy || 0);
+        return;
+      }
       this.updateLine(l.id, { dx: l.dx, dy: l.dy });
     };
     this.canvas.addEventListener('pointerup', endTelopDrag);

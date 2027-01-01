@@ -334,6 +334,19 @@ input[type="range"] { padding: 0; accent-color: var(--accent); }
 #miniSeek { flex: 1; accent-color: var(--accent); min-width: 60px; }
 .mini-btn { flex: none; padding: 6px 10px; }
 
+/* Lyrics-Studio style right-panel tabs + preview timecode */
+.rp-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.rp-tab { flex: 1 1 auto; }
+.rp-tab.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+.rp-panel { display: none; }
+.rp-panel.active { display: block; animation: fadeIn 0.25s ease; }
+#timecode {
+  position: absolute; left: 10px; top: 10px; z-index: 5;
+  font-family: ui-monospace, monospace; font-size: 0.78rem; color: #fff;
+  background: rgba(0,0,0,0.55); border: 1px solid rgba(255,255,255,0.25);
+  padding: 3px 8px; border-radius: 6px; pointer-events: none;
+}
+
 /* Library tab */
 .library-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
 

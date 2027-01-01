@@ -190,6 +190,7 @@
         <div class="preview-wrap" id="previewWrap" style="--r:16/9">
           <canvas id="stage"></canvas>
           <div id="playhead"></div>
+          <div id="timecode">0:00.00</div>
           <div class="stage-aspect" id="stageAspect">9:16</div>
         </div>
         <div class="seek-row">
@@ -225,8 +226,36 @@
       </div>
 
       <div class="section studio-right" style="display:flex;flex-direction:column;gap:10px">
+        <!-- Lyric panel tabs (Lyrics Studio style): Selected line / Look / Text & lyrics -->
+        <div class="rp-tabs">
+          <button class="btn small rp-tab" data-panel="selected">Selected line</button>
+          <button class="btn small rp-tab" data-panel="look">Look</button>
+          <button class="btn small rp-tab active" data-panel="text">Text &amp; lyrics</button>
+        </div>
+        <div id="panelSelected" class="rp-panel">
+          <p class="small hint" id="selLineHint">Tap a lyric clip or row to select it. Drag it on the preview (teal box), or use the sliders. The blue handle moves the global anchor for all lines.</p>
+          <div id="selLineBox" style="display:none">
+            <label>Line text</label>
+            <input id="selLineText" type="text">
+            <div class="row gap-8" style="margin-top:8px">
+              <div><label>Start (clock)</label><input id="selLineStart" type="text" inputmode="decimal"></div>
+              <div><label>End (clock)</label><input id="selLineEnd" type="text" inputmode="decimal"></div>
+            </div>
+            <div class="ctrl-row" style="margin-top:8px">
+              <button class="btn small" id="btnSelPlay">▶ Play from here</button>
+              <button class="btn small" id="btnSelGlobal">Use global position</button>
+              <button class="btn small danger" id="btnSelDelete">Delete line</button>
+            </div>
+            <hr>
+            <label>Global position — applies to all lines (blue handle on preview)</label>
+            <div class="row gap-8">
+              <div><label>Global ↔ <span id="globalXVal">0%</span></label><input type="range" id="globalPosX" min="-40" max="40" value="0"></div>
+              <div><label>Global ↕ <span id="globalYVal">0%</span></label><input type="range" id="globalPosY" min="-40" max="40" value="0"></div>
+            </div>
+          </div>
+        </div>
         <!-- Step 2: Look (Shortwave-style) -->
-        <div style="border-bottom:1px solid var(--border); padding-bottom:12px">
+        <div id="lookBlock" style="border-bottom:1px solid var(--border); padding-bottom:12px">
           <div class="section-title">2 · Look</div>
           <div class="ctrl-row" style="margin:0 0 10px">
             <button class="btn small tpl-btn" data-tpl="neon">Neon Ring</button>
@@ -283,7 +312,7 @@
           </div>
         </div>
 
-        <div class="lyrics-editor">
+        <div class="lyrics-editor" id="textBlock">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
             <span class="section-title">3 · Text &amp; lyrics</span>
             <button class="btn small" id="btnAddLine">+ Add line</button>
@@ -305,7 +334,7 @@
             <div><label>Title size <span id="titleSizeVal">100%</span></label><input type="range" id="titleSize" min="50" max="200" value="100"></div>
             <div><label>Lyric size <span id="lyricSizeVal">100%</span></label><input type="range" id="lyricSize" min="50" max="200" value="100"></div>
           </div>
-          <div style="margin-top:10px">
+          <div style="margin-top:10px" id="lyricPosBlock">
             <label>Selected lyric position — drag it on the preview, or use sliders</label>
             <div class="row gap-8">
               <div><label>Move ↔ <span id="lyricPosXVal">0%</span></label><input type="range" id="lyricPosX" min="-48" max="48" value="0"></div>
@@ -328,6 +357,10 @@
           <div class="ctrl-row" style="margin:0 0 8px">
             <button class="btn small" id="btnTapMode"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg><span id="tapModeLabel">Tap-timing: OFF</span></button>
             <button class="btn small primary" id="btnTapNow" disabled><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg>Line started!</button>
+          </div>
+          <div class="row gap-8" style="margin-top:8px;align-items:end">
+            <div><label style="display:flex;gap:8px;align-items:center;padding-bottom:8px"><input type="checkbox" id="aiToggle" checked style="width:auto"> AI features (RAGina polish + voice-detected sync)</label></div>
+            <div></div>
           </div>
           <div class="row gap-8" style="margin-top:8px;align-items:end">
             <div><label>Sync method</label>
@@ -373,7 +406,7 @@
           <p class="small hint">Shortwave-style: play the song and tap <b>🎤 Line started!</b> as each line begins — or one-tap Auto-sync. ▶ on a line previews from there. Export is step 4 in the Export tab.</p>
         </div>
 
-        <div style="border-top:1px solid var(--border); padding-top:10px">
+        <div id="albumBlock" style="border-top:1px solid var(--border); padding-top:10px">
           <div class="section-title">Album art</div>
           <div class="row gap-8">
             <div><label>Genre</label><input id="artGenre" placeholder="e.g. K-pop, lo-fi"></div>
@@ -1311,7 +1344,7 @@ $('#btnLoadStudioSong').addEventListener('click', async () => {
 /* Auto-sync: smart voice-detected alignment (skips music intros) or even spacing.
    Music-cue lines ([Intro], (stage directions)) become ♪ lines in the gaps. */
 function buildSyncedLinesFromItems(items, dur) {
-  const mode = $('#syncMode')?.value || 'smart';
+  const mode = aiEnabled() ? ($('#syncMode')?.value || 'smart') : 'even';
   const overrideRaw = $('#lyricStartOverride')?.value;
   const override = parseClockInput(overrideRaw);
   if (mode === 'smart' && Studio.decodedBuffer) {
@@ -1411,6 +1444,19 @@ function selectLine(id) {
   document.querySelectorAll('.sync-clip').forEach(c => c.classList.toggle('selected', c.dataset.id === id));
   document.querySelectorAll('.lyric-line').forEach(r => r.classList.toggle('selected', r.dataset.id === id));
   if (typeof syncLyricPosSliders === 'function') syncLyricPosSliders();
+  // Mirror into the Selected-line panel (Lyrics Studio style)
+  const line = Studio.lines.find(x => x.id === id);
+  const box = $('#selLineBox'), hint = $('#selLineHint');
+  if (line && box) {
+    box.style.display = 'block';
+    if (hint) hint.textContent = 'Selected line — drag it on the preview or use the sliders. Blue handle = global anchor for all lines.';
+    $('#selLineText').value = line.text;
+    $('#selLineStart').value = fmtClock(line.start);
+    $('#selLineEnd').value = fmtClock(line.end);
+  } else if (box) {
+    box.style.display = 'none';
+    if (hint) hint.textContent = 'Tap a lyric clip or row to select it. Drag it on the preview (teal box), or use the sliders. The blue handle moves the global anchor for all lines.';
+  }
 }
 function renderSyncTimeline(lines) {
   const box = $('#syncTimeline'); if (!box) return;
@@ -1604,6 +1650,8 @@ function readVideoSettings() {
     lyricScale: Number($('#lyricSize')?.value || 100) / 100,
     lyricStyle: $('#lyricStyle')?.value || 'karaoke',
     lyricAnim: $('#lyricAnim')?.value || 'pop',
+    globalDx: Number($('#globalPosX')?.value || 0) / 100,
+    globalDy: Number($('#globalPosY')?.value || 0) / 100,
     coverShape: $('#coverShape')?.value || 'rounded',
     lyricPos: $('#lyricPos')?.value || 'bottom'
   };
@@ -1617,6 +1665,11 @@ function applyVideoSettings(s) {
   set('#lyricSize', s.lyricScale ? Math.round(s.lyricScale * 100) : null);
   set('#lyricStyle', s.lyricStyle);
   set('#lyricAnim', s.lyricAnim);
+  set('#globalPosX', s.globalDx != null ? Math.round(s.globalDx * 100) : null);
+  set('#globalPosY', s.globalDy != null ? Math.round(s.globalDy * 100) : null);
+  const gx = $('#globalXVal'), gy = $('#globalYVal');
+  if (gx) gx.textContent = `${$('#globalPosX')?.value || 0}%`;
+  if (gy) gy.textContent = `${$('#globalPosY')?.value || 0}%`;
   set('#coverShape', s.coverShape); set('#lyricPos', s.lyricPos);
   $('#coverSizeVal').textContent = `${$('#coverSize')?.value || 100}%`;
   $('#titleSizeVal').textContent = `${$('#titleSize')?.value || 100}%`;
@@ -1631,13 +1684,16 @@ function syncVideoSettings() {
   $('#coverSizeVal').textContent = `${$('#coverSize').value}%`;
   $('#titleSizeVal').textContent = `${$('#titleSize').value}%`;
   $('#lyricSizeVal').textContent = `${$('#lyricSize').value}%`;
+  const gxEl = $('#globalXVal'), gyEl = $('#globalYVal');
+  if (gxEl) gxEl.textContent = `${$('#globalPosX')?.value || 0}%`;
+  if (gyEl) gyEl.textContent = `${$('#globalPosY')?.value || 0}%`;
   const song = songs.find(x => x.id === currentSongId);
   if (song) updateSong(song.id, { videoSettings: s }).then(() => Studio.onAutosave?.()).catch(() => {});
   Studio._suppressNextPush = false; // settings commits don't consume the next line-edit undo step
 }
 ['vizStyle','fxStyle','vizColor','bgMode','vidFont','lyricStyle','lyricAnim','coverShape','lyricPos'].forEach(id => $('#' + id)?.addEventListener('change', () => { Studio.commitHistory(); syncVideoSettings(); }));
 ['vidTitle','vidArtist','vidHandle'].forEach(id => $('#' + id)?.addEventListener('input', syncVideoSettings));
-['coverSize','titleSize','lyricSize'].forEach(id => {
+['coverSize','titleSize','lyricSize','globalPosX','globalPosY'].forEach(id => {
   $('#' + id)?.addEventListener('pointerdown', () => Studio.commitHistory());
   $('#' + id)?.addEventListener('input', syncVideoSettings);
 });
@@ -1694,6 +1750,7 @@ $('#btnPasteLyrics')?.addEventListener('click', async () => {
 
 /* RAGina works INSIDE the lyrics textbox: polish basic text in place */
 $('#btnRaginaStudio').addEventListener('click', async () => {
+  if (!aiEnabled()) { notify('AI features are OFF — turn on the AI toggle in Text & lyrics to use RAGina polish.', 'warn', true); return; }
   const ta = $('#studioLyricsInput');
   const src = (ta.value || '').trim() || Studio.lines.map(l => l.text).join('\n');
   if (!src.trim()) { notify('⚠️ Paste basic lyrics in the box first — RAGina will polish them right here.', 'warn', true); return; }
@@ -1723,11 +1780,13 @@ $('#btnMakeLrc')?.addEventListener('click', async () => {
     const origItems = parseLyricsSmart(text);
     const lyricTexts = origItems.filter(i => i.kind === 'lyric').map(i => i.text);
     let finalLyricTexts = lyricTexts;
-    try {
-      const polished = await raginaEnhance(lyricTexts.join('\n'));
-      const pc = cleanLyrics(polished);
-      if (pc.length === lyricTexts.length) finalLyricTexts = pc;
-    } catch (_) {}
+    if (aiEnabled()) {
+      try {
+        const polished = await raginaEnhance(lyricTexts.join('\n'));
+        const pc = cleanLyrics(polished);
+        if (pc.length === lyricTexts.length) finalLyricTexts = pc;
+      } catch (_) {}
+    }
     let li2 = 0;
     const items = origItems.map(it => it.kind === 'lyric' ? { text: finalLyricTexts[li2++], kind: 'lyric' } : it);
     const { lines, info } = buildSyncedLinesFromItems(items, dur);
@@ -1850,6 +1909,7 @@ $('#btnSetFirstLine')?.addEventListener('click', async () => {
 
 /* RAGina timing assist: shift lyrics so the first sung line lands on the detected voice onset */
 $('#btnRaginaTiming')?.addEventListener('click', async () => {
+  if (!aiEnabled()) { notify('AI features are OFF — turn on the AI toggle in Text & lyrics, or set the first line manually.', 'warn', true); return; }
   const song = songs.find(s => s.id === currentSongId);
   if (!song) { notify('⚠️ Load a song into Studio first.', 'warn', true); return; }
   const firstLyric = Studio.lines.find(l => l.kind !== 'music');
@@ -1983,6 +2043,57 @@ $('#btnCleanSymbols')?.addEventListener('click', () => {
   notify(cleaned !== before ? 'Symbols removed from lyrics box.' : 'No unwanted symbols found.', 'success', true);
 });
 
+/* Selected-line panel handlers (delegate time/text edits to the line list logic) */
+function selDispatch(field) {
+  const id = window.__selectedLineId__;
+  if (!id) return;
+  const inp = document.querySelector(`.lyric-line[data-id="${id}"] input[data-field="${field}"]`);
+  if (inp) { inp.dispatchEvent(new Event('change', { bubbles: true })); }
+}
+$('#selLineText')?.addEventListener('change', (e) => {
+  const id = window.__selectedLineId__;
+  const inp = document.querySelector(`.lyric-line[data-id="${id}"] .lyric-text-input`);
+  if (inp) { inp.value = e.target.value; inp.dispatchEvent(new Event('change', { bubbles: true })); }
+});
+$('#selLineStart')?.addEventListener('change', (e) => {
+  const inp = document.querySelector(`.lyric-line[data-id="${window.__selectedLineId__}"] input[data-field="start"]`);
+  if (inp) { inp.value = e.target.value; inp.dispatchEvent(new Event('change', { bubbles: true })); }
+});
+$('#selLineEnd')?.addEventListener('change', (e) => {
+  const inp = document.querySelector(`.lyric-line[data-id="${window.__selectedLineId__}"] input[data-field="end"]`);
+  if (inp) { inp.value = e.target.value; inp.dispatchEvent(new Event('change', { bubbles: true })); }
+});
+$('#btnSelPlay')?.addEventListener('click', () => {
+  const line = Studio.lines.find(x => x.id === window.__selectedLineId__);
+  if (line) { Studio.seek(line.start); Studio.play(); }
+});
+$('#btnSelGlobal')?.addEventListener('click', () => {
+  const line = Studio.lines.find(x => x.id === window.__selectedLineId__);
+  if (!line) { notify('⚠️ Select a lyric line first.', 'warn', true); return; }
+  Studio.updateLine(line.id, { dx: 0, dy: 0 });
+  syncLyricPosSliders();
+  notify('This line now follows the global position.', 'success', true);
+});
+$('#btnSelDelete')?.addEventListener('click', () => {
+  const id = window.__selectedLineId__;
+  if (!id) { notify('⚠️ Select a lyric line first.', 'warn', true); return; }
+  Studio.removeLine(id);
+  window.__selectedLineId__ = null;
+  Studio.setSelectedLine(null);
+  selectLine(null);
+});
+
+/* AI master toggle (optional AI — our RAGina + voice sync) */
+function aiEnabled() {
+  const el = $('#aiToggle');
+  if (el) return el.checked;
+  try { return localStorage.getItem('muzilyrical-ai-on') !== '0'; } catch (_) { return true; }
+}
+$('#aiToggle')?.addEventListener('change', (e) => {
+  try { localStorage.setItem('muzilyrical-ai-on', e.target.checked ? '1' : '0'); } catch (_) {}
+  notify(e.target.checked ? 'AI features ON (RAGina polish + voice-detected sync).' : 'AI features OFF — even spacing and manual timing only. RAGina chat (✨ button) stays available.', 'info', true);
+});
+
 /* playback */
 $('#btnPlay').addEventListener('click', () => { if (Studio.isPlaying) Studio.pause(); else Studio.play(); });
 $('#btnPause').addEventListener('click', () => Studio.pause());
@@ -2010,13 +2121,20 @@ Studio.onPlayState = (playing) => {
   $('#btnPlay').innerHTML = playing ? '❚❚ Pause' : '▶ Play';
   const mp = $('#miniPlay'); if (mp) mp.textContent = playing ? '❚❚' : '▶';
 };
+Studio.onGlobalPosChange = (dx, dy) => {
+  const gx = $('#globalPosX'), gy = $('#globalPosY');
+  if (gx) gx.value = Math.round((dx || 0) * 100);
+  if (gy) gy.value = Math.round((dy || 0) * 100);
+  syncVideoSettings();
+};
 Studio.onError = (msg) => notify(`❌ ${escapeHtml(msg)}<br><small>Tip: use the repo-library copy (Actions-fetched .m4a) or re-upload as MP3.</small>`, 'error', true);
 let lastActIdx = -2, lastEditorRender = 0;
 Studio.onTimeUpdate = (ct) => {
   const ph = $('#syncPlayhead');
   if (ph && Studio.duration) ph.style.left = `${(ct / Studio.duration) * 100}%`;
   const pht = $('#syncPlayheadTime');
-  if (pht && Studio.duration) { pht.style.left = `${Math.min(96, Math.max(4, (ct / Studio.duration) * 100))}%`; pht.textContent = fmtT(ct); }
+  if (pht && Studio.duration) { pht.style.left = `${Math.min(96, Math.max(4, (ct / Studio.duration) * 100))}%`; pht.textContent = fmtClock(ct); }
+  const tc = $('#timecode'); if (tc) tc.textContent = fmtClock(ct);
   const wp = $('#wavePlayhead');
   if (wp && Studio.duration) wp.style.left = `${(ct / Studio.duration) * 100}%`;
   if (!seekScrubbing && Studio.duration) {
@@ -2220,6 +2338,13 @@ $('#miniSeek')?.addEventListener('input', (e) => {
   }
 }
 
+/* ---------- Right-panel tabs: Selected line / Look / Text & lyrics (Lyrics Studio style) ---------- */
+function showRpPanel(name) {
+  document.querySelectorAll('.rp-tab').forEach(b => b.classList.toggle('active', b.dataset.panel === name));
+  const map = { selected: '#panelSelected', look: '#panelLook', text: '#panelText' };
+  Object.entries(map).forEach(([k, sel]) => { const el = $(sel); if (el) el.classList.toggle('active', k === name); });
+}
+
 /* ---------- tab router ---------- */
 function switchTab(name) {
   document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === name));
@@ -2235,6 +2360,22 @@ document.querySelectorAll('.tab').forEach(tab => {
 
 /* ---------- boot ---------- */
 window.addEventListener('DOMContentLoaded', async () => {
+  // Reparent Studio blocks into tabbed panels (Look / Selected / Text) — nodes keep all listeners
+  try {
+    const rightCol = document.querySelector('.studio-right');
+    const lookBlock = $('#lookBlock'), textBlock = $('#textBlock'), albumBlock = $('#albumBlock');
+    const pLook = document.createElement('div'); pLook.id = 'panelLook'; pLook.className = 'rp-panel';
+    const pText = document.createElement('div'); pText.id = 'panelText'; pText.className = 'rp-panel';
+    if (lookBlock) pLook.appendChild(lookBlock);
+    if (albumBlock) pLook.appendChild(albumBlock);
+    if (textBlock) pText.appendChild(textBlock);
+    if (rightCol) { rightCol.appendChild(pLook); rightCol.appendChild(pText); }
+    const posBlock = $('#lyricPosBlock'), selBox = $('#selLineBox');
+    if (posBlock && selBox) selBox.appendChild(posBlock);
+    document.querySelectorAll('.rp-tab').forEach(b => b.addEventListener('click', () => showRpPanel(b.dataset.panel)));
+    showRpPanel('text');
+  } catch (e) { console.error('panel layout failed', e); }
+  try { const aiT = $('#aiToggle'); if (aiT) aiT.checked = localStorage.getItem('muzilyrical-ai-on') !== '0'; } catch (_) {}
   try {
     await loadConfigUi();
   } catch (e) {

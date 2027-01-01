@@ -60,6 +60,7 @@ cd muzilyrical
 <h2 align="center">🙌 Credits & inspiration</h2>
 
 Built on ideas from:
+- [Lyrics Studio](https://github.com/EmmaKarapetyan/Lyrics_Studio) (MIT) — timeline lyric editor with selected-line/global style panels (visual inspiration; our AI timing is optional via the AI toggle, using our own RAGina + voice detection)
 - [Shortwave / ショート動画つくる君](https://kazuyatahara.github.io/shortwave/) — local lyrics-to-short-video studio
 - [SUNO-Capture](https://github.com/lipeng0820/SUNO-Capture) — Suno song capture pattern
 - [RAGina](https://suryasticsai.github.io/RAGina/) — in-browser AI companion (lyric & metadata enhancement)

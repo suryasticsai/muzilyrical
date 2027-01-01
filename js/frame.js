@@ -12,6 +12,8 @@ export const VIDEO_DEFAULTS = {
   bgMode: 'blur',
   lyricStyle: 'karaoke',
   lyricAnim: 'pop',
+  globalDx: 0,
+  globalDy: 0,
   coverShape: 'rounded',
   lyricPos: 'bottom'
 };
@@ -280,7 +282,7 @@ export function drawVideoFrame(ctx, o) {
   if (line && line.text) {
     const fs0 = Math.round(w / 17) * s.lyricScale;
     ctx.font = font(fs0);
-    const ox = (line.dx || 0) * w, oy = (line.dy || 0) * h;
+    const ox = ((line.dx || 0) + (s.globalDx || 0)) * w, oy = ((line.dy || 0) + (s.globalDy || 0)) * h;
     let ty = (s.lyricPos === 'center' ? h * 0.52 : s.lyricPos === 'top' ? h * 0.18 : h * 0.68) + oy;
     // HyperFrames-style seekable entrance animation for the lyric line
     const age = Math.max(0, t - line.start);
@@ -343,7 +345,23 @@ export function drawVideoFrame(ctx, o) {
       ctx.textBaseline = 'alphabetic';
     }
     ctx.globalAlpha = prevAlpha;
-    // Kinemaster-style selection box around the active lyric when selected in Studio
+    // Blue global-position handle (preview only, when a line is selected)
+    if (o.selectedId) {
+      const baseFrac = s.lyricPos === 'center' ? 0.52 : s.lyricPos === 'top' ? 0.18 : 0.68;
+      const hx = w / 2 + (s.globalDx || 0) * w, hy = h * baseFrac + (s.globalDy || 0) * h;
+      const hr = Math.max(7, w * 0.013);
+      ctx.save();
+      ctx.fillStyle = '#38bdf8'; ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(1.5, w / 500);
+      ctx.beginPath(); ctx.arc(hx, hy, hr, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(hx - hr * 1.8, hy); ctx.lineTo(hx - hr * 0.5, hy);
+      ctx.moveTo(hx + hr * 0.5, hy); ctx.lineTo(hx + hr * 1.8, hy);
+      ctx.moveTo(hx, hy - hr * 1.8); ctx.lineTo(hx, hy - hr * 0.5);
+      ctx.moveTo(hx, hy + hr * 0.5); ctx.lineTo(hx, hy + hr * 1.8);
+      ctx.stroke();
+      ctx.restore();
+      ctx.globalAlpha = prevAlpha;
+    }
     if (o.selectedId && line.id === o.selectedId && selRect) {
       ctx.save();
       ctx.strokeStyle = '#2dd4bf'; ctx.lineWidth = Math.max(2, w / 500);
