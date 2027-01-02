@@ -57,17 +57,18 @@
 
 <nav class="tabs">
   <div class="tablist">
-    <button class="tab active" data-tab="inbox">1 · Inbox</button>
+    <button class="tab active" data-tab="inbox">1 · Home</button>
     <button class="tab" data-tab="studio">2 · Studio</button>
     <button class="tab" data-tab="library">3 · Library</button>
     <button class="tab" data-tab="export">4 · Export</button>
+    <button class="tab" data-tab="settings">5 · Settings</button>
   </div>
 </nav>
 
 <main>
   <!-- ============ TAB 1: INBOX ============ -->
   <section class="tabpanel active" id="tab-inbox">
-    <h2>Inbox <em>paste Suno links · upload MP3s · auto-organized library · convert lyrics</em></h2>
+    <h2>Home <em>create a project · paste a link or upload · it just works</em></h2>
 
     <!-- Simple first-run wizard (mobile-app style) -->
     <div class="section" id="homeWizard">
@@ -90,13 +91,13 @@
       <p class="small hint">Fetched songs appear as cards in Library below at 100%. Opening in Studio auto-syncs the lyrics to the voice.</p>
     </div>
 
-    <!-- Config (auto-created on first visit — edits auto-save) -->
-    <div class="section">
+    <!-- Config (auto-created on first visit — edits auto-save; lives in Settings) -->
+    <div class="section" id="configBlock">
       <div class="section-title">Music Label &amp; Author <span class="badge">auto-saved</span></div>
       <p class="small hint">Sets your download folders and YouTube metadata. Created automatically — edit below, it saves as you type.</p>
       <textarea id="configYml" rows="4" placeholder="# config.yml …"></textarea>
       <div class="small hint" id="configStatus">Loading config…</div>
-      <div style="margin-top:12px;border-top:1px solid var(--border);padding-top:10px">
+      <div style="margin-top:12px;border-top:1px solid var(--border);padding-top:10px" id="sunoApiKeyBlock">
         <label>SunoAPI key (optional — stored only in this browser, never in code)</label>
         <div class="row gap-8">
           <input type="password" id="sunoApiKeyInput" placeholder="Paste your sunoapi.org key (optional)" autocomplete="off">
@@ -107,8 +108,8 @@
       </div>
     </div>
 
-    <!-- Add songs: links OR file upload -->
-    <div class="section">
+    <!-- Add songs: links OR file upload (bulk tools live in Settings → Advanced) -->
+    <div class="section" id="addSongsBlock">
       <div class="section-title">Add Songs</div>
       <p class="small hint">Paste Suno links (<code>suno.com/song/…</code>) or bare UUIDs, one per line. Or upload MP3 files directly.</p>
 
@@ -295,7 +296,7 @@
           </div>
         </div>
         <div id="panelEdit" class="rp-panel">
-          <div class="ctrl-row" style="margin:0 0 8px">
+          <div class="ctrl-row pref-syncadv" style="margin:0 0 8px">
             <button class="btn small primary" id="btnRetimeChars">✨ Retime by character length</button>
             <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="autoRetimeChars" checked style="width:auto"> Auto-retime after manual edits</label>
           </div>
@@ -365,6 +366,7 @@
             <span class="section-title">3 · Text &amp; lyrics</span>
             <button class="btn small" id="btnAddLine">+ Add line</button>
           </div>
+          <div id="captionStyleBlock">
           <div class="row gap-8">
             <div><label>Song title</label><input id="vidTitle" placeholder="Song title"></div>
             <div><label>Artist</label><input id="vidArtist" placeholder="Artist"></div>
@@ -385,6 +387,7 @@
           <div class="row gap-8" style="margin-top:8px">
             <div><label>Title size <span id="titleSizeVal">100%</span></label><input type="range" id="titleSize" min="50" max="200" value="100"></div>
             <div><label>Lyric size <span id="lyricSizeVal">100%</span></label><input type="range" id="lyricSize" min="50" max="200" value="100"></div>
+          </div>
           </div>
           <div style="margin-top:10px" id="lyricPosBlock">
             <label>Selected lyric position — drag it on the preview, or use sliders</label>
@@ -410,11 +413,11 @@
             <button class="btn small" id="btnTapMode"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg><span id="tapModeLabel">Tap-timing: OFF</span></button>
             <button class="btn small primary" id="btnTapNow" disabled><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg>Line started!</button>
           </div>
-          <div class="row gap-8" style="margin-top:8px;align-items:end">
+          <div class="row gap-8 pref-syncadv" style="margin-top:8px;align-items:end">
             <div><label style="display:flex;gap:8px;align-items:center;padding-bottom:8px"><input type="checkbox" id="aiToggle" checked style="width:auto"> AI features (RAGina polish + voice-detected sync)</label></div>
             <div></div>
           </div>
-          <div class="row gap-8" style="margin-top:8px;align-items:end">
+          <div class="row gap-8 pref-syncadv" style="margin-top:8px;align-items:end">
             <div><label>Sync method</label>
               <select id="syncMode">
                 <option value="smart" selected>Smart voice-detected</option>
@@ -422,7 +425,7 @@
               </select></div>
             <div><label>Lyrics start override (clock — blank = auto-detect intro)</label><input id="lyricStartOverride" type="text" inputmode="decimal" placeholder="auto (e.g. 0:27.44)"></div>
           </div>
-          <div class="row gap-8" style="margin-top:8px;align-items:end">
+          <div class="row gap-8 pref-karaoke" style="margin-top:8px;align-items:end">
             <div><label>Lyric display</label>
               <select id="lyricStyle">
                 <option value="karaoke" selected>Karaoke (word-by-word)</option>
@@ -430,7 +433,7 @@
               </select></div>
             <div><label style="display:flex;gap:8px;align-items:center;padding-bottom:8px"><input type="checkbox" id="karaokeToggle" style="width:auto"> Karaoke preview <span class="small">(soften center vocals while practicing)</span></label></div>
           </div>
-          <div class="row gap-8" style="margin-top:8px;align-items:end">
+          <div class="row gap-8 pref-syncadv" style="margin-top:8px;align-items:end">
             <div><label style="display:flex;gap:8px;align-items:center;padding-bottom:8px"><input type="checkbox" id="rippleToggle" checked style="width:auto"> Ripple edit — moving one line shifts following lines</label></div>
             <div><label>First sung line starts at (clock)</label><div style="display:flex;gap:6px"><input id="firstLineStart" type="text" inputmode="decimal" placeholder="0:27.44"><button class="btn small" id="btnSetFirstLine">Set &amp; ripple</button></div></div>
           </div>
@@ -489,6 +492,57 @@
     </div>
   </section>
 
+  <!-- ============ TAB 5: SETTINGS ============ -->
+  <section class="tabpanel" id="tab-settings">
+    <h2>Settings <em>about, preferences &amp; advanced tools — main flow stays simple</em></h2>
+
+    <div class="section about-hero">
+      <img class="about-logo" src="assets/muzilyrical-logo.png" alt="Muzilyrical logo">
+      <h3>Muzilyrical</h3>
+      <p class="about-tag">Your music. Your words.</p>
+      <p class="small" style="color:inherit;opacity:.85">Audio Video Lyrical Studio for composers and lyricists: paste a Suno link (or upload), sync Telugu-first lyrics to the voice, style the video, and export MP4 for YouTube, Shorts and Instagram — 100% in your browser, auto-saved as you edit.</p>
+      <div class="chips" style="margin-top:10px">
+        <span class="chip">Voice-true sync</span><span class="chip">Ripple + char retime</span><span class="chip">Repo-native projects</span><span class="chip">MP4 480/720/1080p</span><span class="chip">Drafts + undo</span>
+      </div>
+      <div class="row gap-8" style="margin-top:12px">
+        <a class="btn primary" href="https://github.com/suryasticsai/muzilyrical" target="_blank" rel="noopener" style="text-decoration:none;text-align:center">★ Star on GitHub</a>
+        <a class="btn" href="https://github.com/suryasticsai/muzilyrical/issues" target="_blank" rel="noopener" style="text-decoration:none;text-align:center">Report an issue</a>
+      </div>
+      <p class="small" style="color:inherit;opacity:.7;margin-top:10px">Version 1.0 · Apache-2.0 · Made for composers &amp; lyricists · Happy New Year 2027</p>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Studio preferences</div>
+      <p class="small hint">Turn off what you don’t use — it hides completely from Studio. Everything still works underneath; this only declutters.</p>
+      <div id="prefList"></div>
+      <div class="row gap-8" style="margin-top:12px">
+        <button class="btn" id="btnResetPrefs">Reset preferences</button>
+        <button class="btn danger" id="btnClearDrafts">Delete all saved drafts</button>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Advanced — API &amp; repo tools</div>
+      <p class="small hint">Power features kept out of the simple flow: label/author config, API keys, GitHub saving, and bulk multi-file tools. Keys stay in this browser only.</p>
+      <div id="setConfigSlot"></div>
+      <div id="setApiSlot"></div>
+      <div id="setGhSlot"></div>
+      <div id="setBulkSlot"></div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Credits &amp; inspiration</div>
+      <p class="small" style="line-height:1.7">
+        <a href="https://github.com/EmmaKarapetyan/Lyrics_Studio" target="_blank" rel="noopener">Lyrics Studio</a> (MIT) — timeline editor &amp; panel UX inspiration ·
+        <a href="https://kazuyatahara.github.io/shortwave/" target="_blank" rel="noopener">Shortwave</a> — local short-video flow ·
+        <a href="https://github.com/lipeng0820/SUNO-Capture" target="_blank" rel="noopener">SUNO-Capture</a> — Suno capture pattern ·
+        <a href="https://suryasticsai.github.io/RAGina/" target="_blank" rel="noopener">RAGina</a> — in-browser AI companion ·
+        <a href="https://github.com/heygen-com/hyperframes" target="_blank" rel="noopener">HyperFrames</a> — deterministic frame templates inspiration.<br>
+        Original scaffold: <a href="https://github.com/suryasticsai/muzilyrical" target="_blank" rel="noopener">suryasticsai/muzilyrical</a> · Apache-2.0
+      </p>
+    </div>
+  </section>
+
   <!-- ============ TAB 4: EXPORT ============ -->
   <section class="tabpanel" id="tab-export">
     <h2>Export <em>render video + copy YouTube title, description, tags</em></h2>
@@ -536,7 +590,7 @@
       </div>
       <button class="btn primary" id="btnExportDownload" style="display:none;margin-top:10px">⬇ Download video</button>
       <canvas id="expPreview" width="480" height="270" style="display:none;width:100%;border-radius:10px;background:#000;margin-top:10px"></canvas>
-      <div style="margin-top:12px;border-top:1px solid var(--border);padding-top:10px">
+      <div style="margin-top:12px;border-top:1px solid var(--border);padding-top:10px" id="ghTokenBlock">
         <label>Save the exported video into this GitHub repo (optional)</label>
         <div class="row gap-8">
           <input type="password" id="ghTokenInput" placeholder="Fine-grained PAT with Contents: write (browser only)" autocomplete="off">
@@ -2848,6 +2902,56 @@ document.querySelectorAll('.tab').forEach(tab => {
   tab.addEventListener('click', () => switchTab(tab.dataset.tab));
 });
 
+/* ---------- Preferences: hide Studio customizations completely when OFF ---------- */
+const PREF_DEFS = [
+  { id: 'look', label: 'Look panel (templates, visualizer, effects, background)', def: true },
+  { id: 'album', label: 'Album art prompt generator', def: false },
+  { id: 'caption', label: 'Caption style controls (title, artist, font, sizes)', def: true },
+  { id: 'position', label: 'Lyric position sliders', def: true },
+  { id: 'syncadv', label: 'Advanced sync controls (modes, overrides, ripple, AI toggle)', def: false },
+  { id: 'karaoke', label: 'Karaoke preview toggle', def: true },
+  { id: 'wavezoom', label: 'Waveform zoom slider', def: true },
+  { id: 'mini', label: 'Floating mini-player', def: true },
+  { id: 'exppreview', label: 'Export live preview', def: true }
+];
+function loadPrefs() {
+  try { return JSON.parse(localStorage.getItem('muzilyrical-prefs') || '{}'); } catch (_) { return {}; }
+}
+function applyPrefs() {
+  const saved = loadPrefs();
+  PREF_DEFS.forEach(p => {
+    const on = saved[p.id] !== undefined ? saved[p.id] : p.def;
+    document.body.classList.toggle('hide-' + p.id, !on);
+    const t = document.querySelector(`#prefList input[data-pref="${p.id}"]`);
+    if (t) t.checked = on;
+  });
+  if (document.body.classList.contains('hide-look') && document.querySelector('.rp-tab.active')?.dataset.panel === 'look') showRpPanel('text');
+}
+function renderPrefList() {
+  const box = $('#prefList');
+  if (!box) return;
+  box.innerHTML = PREF_DEFS.map(p => `<label style="display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--border)"><input type="checkbox" data-pref="${p.id}" style="width:auto"><span>${p.label}</span></label>`).join('');
+  box.querySelectorAll('input[data-pref]').forEach(inp => inp.addEventListener('change', () => {
+    const saved = loadPrefs();
+    saved[inp.dataset.pref] = inp.checked;
+    try { localStorage.setItem('muzilyrical-prefs', JSON.stringify(saved)); } catch (_) {}
+    applyPrefs();
+    notify(inp.checked ? 'Preference saved — feature visible in Studio.' : 'Preference saved — feature hidden in Studio.', 'success', true);
+  }));
+}
+$('#btnResetPrefs')?.addEventListener('click', () => {
+  try { localStorage.removeItem('muzilyrical-prefs'); } catch (_) {}
+  applyPrefs();
+  notify('Preferences reset to defaults.', 'success', true);
+});
+$('#btnClearDrafts')?.addEventListener('click', async () => {
+  const all = await db.all('drafts').catch(() => []);
+  for (const d of all) await deleteDraft(d.id).catch(() => {});
+  currentDrafts = [];
+  if (typeof refreshDraftList === 'function') refreshDraftList();
+  notify(`Deleted ${all.length} saved draft(s). Library songs themselves are untouched.`, 'success', true);
+});
+
 /* ---------- boot ---------- */
 window.addEventListener('DOMContentLoaded', async () => {
   // Reparent Studio blocks into tabbed panels (Look / Selected / Text) — nodes keep all listeners
@@ -2864,6 +2968,11 @@ window.addEventListener('DOMContentLoaded', async () => {
     if (posBlock && selBox) selBox.appendChild(posBlock);
     const ll = $('#lyricLines'), pl = $('#panelList');
     if (ll && pl) pl.appendChild(ll);
+    // Move power features out of the simple flow into Settings → Advanced (nodes keep listeners)
+    [['#configBlock', '#setConfigSlot'], ['#sunoApiKeyBlock', '#setApiSlot'], ['#ghTokenBlock', '#setGhSlot'], ['#addSongsBlock', '#setBulkSlot']]
+      .forEach(([src, dst]) => { const a = $(src), b = $(dst); if (a && b) b.appendChild(a); });
+    renderPrefList();
+    applyPrefs();
     document.querySelectorAll('.rp-tab').forEach(b => b.addEventListener('click', () => showRpPanel(b.dataset.panel)));
     showRpPanel('text');
   } catch (e) { console.error('panel layout failed', e); }

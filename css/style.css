@@ -474,6 +474,21 @@ body { padding-bottom: 78px; }
 /* Library tab */
 .library-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
 
+/* Settings: About hero + preference visibility (hide-* classes on body) */
+.about-hero { background: radial-gradient(120% 150% at 80% 0%, #4c1d95, #17102b 72%); color: #fff; text-align: left; }
+.about-logo { width: 72px; height: auto; max-height: 72px; object-fit: contain; border-radius: 16px; background: rgba(0,0,0,0.35); }
+.about-hero h3 { margin: 8px 0 2px; font-size: 1.35rem; }
+.about-tag { font-family: Georgia, serif; font-style: italic; font-size: 1.05rem; color: #e9d5ff; margin: 0 0 8px; }
+body.hide-look #lookBlock, body.hide-look .rp-tab[data-panel="look"] { display: none !important; }
+body.hide-album #albumBlock { display: none !important; }
+body.hide-caption #captionStyleBlock { display: none !important; }
+body.hide-position #lyricPosBlock { display: none !important; }
+body.hide-syncadv .pref-syncadv { display: none !important; }
+body.hide-karaoke .pref-karaoke { display: none !important; }
+body.hide-wavezoom .wave-zoom-row { display: none !important; }
+body.hide-mini #miniPlayer { display: none !important; }
+body.hide-exppreview #expPreview { display: none !important; }
+
 /* Create-project wizard (first screen, mobile-app style) */
 .wiz-steps { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
 .wiz-step { font-size: 0.72rem; padding: 5px 11px; border-radius: 999px; border: 1px solid var(--border); color: var(--text-muted); }
