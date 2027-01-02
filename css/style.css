@@ -324,6 +324,8 @@ input[type="range"] { padding: 0; accent-color: var(--accent); }
 .preview-state::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--text-muted); display: inline-block; }
 .preview-state.playing::before { background: var(--success); box-shadow: 0 0 8px var(--success); }
 .wave-ruler { display: flex; justify-content: space-between; font-family: ui-monospace, monospace; font-size: 0.62rem; color: var(--text-muted); padding: 2px 2px 0; margin-top: -4px; }
+.wave-zoom-row { display: flex; gap: 8px; align-items: center; margin-top: 4px; flex-wrap: wrap; }
+.wave-zoom-row input[type="range"] { flex: 1; min-width: 110px; accent-color: var(--accent); }
 .timestamp-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
 .timestamp-head { display: flex; justify-content: space-between; align-items: center; font-weight: 700; margin-bottom: 8px; }
 .seg-toggle { display: flex; background: var(--bg); border: 1px solid var(--border); border-radius: 999px; padding: 3px; gap: 3px; }
@@ -412,19 +414,21 @@ body { padding-bottom: 78px; }
   .studio-right { position: sticky; top: 76px; align-self: start; max-height: calc(100vh - 92px); overflow-y: auto; }
 }
 #miniPlayer {
-  position: fixed; left: 12px; right: 84px; bottom: 12px; z-index: 900;
-  display: none; align-items: center; gap: 10px;
-  background: rgba(18, 20, 30, 0.94); border: 1px solid var(--accent); border-radius: 12px;
-  padding: 8px 10px; box-shadow: var(--shadow); backdrop-filter: blur(6px);
+  position: fixed; left: 12px; right: 84px; bottom: 82px; z-index: 900;
+  display: none; align-items: stretch; gap: 8px;
+  background: rgba(18, 20, 30, 0.96); border: 1px solid var(--accent); border-radius: 16px;
+  padding: 8px 10px; box-shadow: 0 12px 32px rgba(0,0,0,0.55); backdrop-filter: blur(8px);
+  min-width: min(340px, calc(100vw - 100px));
 }
+#miniGrip { align-self: center; font-size: 1.05rem; }
 #miniPlayer.show { display: flex; }
 #miniStage { width: 120px; height: auto; aspect-ratio: 16/9; border-radius: 8px; background: #000; flex: none; }
 #miniSeek { flex: 1; accent-color: var(--accent); min-width: 60px; }
 .mini-btn { flex: none; padding: 6px 10px; }
 .mini-main { flex: 1; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .mini-row { display: flex; gap: 8px; align-items: center; }
-#miniTimeline { position: relative; height: 24px; background: #0b0e16; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; cursor: pointer; touch-action: none; }
-.mini-clip { position: absolute; top: 4px; height: 14px; border-radius: 4px; background: linear-gradient(180deg, #9d8cff, #7c6bf0); border: 1px solid rgba(255,255,255,0.3); }
+#miniTimeline { position: relative; height: 20px; background: #0b0e16; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; cursor: pointer; touch-action: none; }
+.mini-clip { position: absolute; top: 3px; height: 12px; border-radius: 4px; background: linear-gradient(180deg, #9d8cff, #7c6bf0); border: 1px solid rgba(255,255,255,0.3); }
 .mini-clip.music { background: #2e2a4a; border-style: dashed; }
 .mini-clip.active { background: #2dd4bf; }
 #miniTlPlayhead { position: absolute; top: 0; bottom: 0; width: 2px; background: #fb3b57; z-index: 3; pointer-events: none; box-shadow: 0 0 6px rgba(251,59,87,0.9); left: 0; }

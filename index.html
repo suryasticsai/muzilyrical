@@ -220,6 +220,12 @@
           <div id="wavePlayhead"></div>
         </div>
         <div class="wave-ruler" id="waveRuler"><span>0:00.00</span><span>0:00.00</span><span>0:00.00</span><span>0:00.00</span><span>0:00.00</span></div>
+        <div class="wave-zoom-row">
+          <span class="small">Wave zoom</span>
+          <input type="range" id="waveZoom" min="1" max="8" step="0.5" value="1" aria-label="Waveform zoom">
+          <span class="seek-time" id="waveZoomVal">1×</span>
+          <span class="small hint" style="margin:0">drag graph to pan · click to seek · plays while zoomed</span>
+        </div>
         <div class="timeline-tools-row">
           <button class="btn small tl-transport" id="tlStart" title="Go to start">|◀</button>
           <button class="btn small tl-transport" id="tlPrev" title="Previous line">◀</button>
@@ -1353,6 +1359,7 @@ async function loadSongIntoStudio(song) {
   $('#seekDur').textContent = fmtT(dur); $('#seekCur').textContent = fmtT(0);
   if (typeof updateWaveRuler === 'function') updateWaveRuler();
   if (seekSliderEl) seekSliderEl.value = 0;
+  { const wz = $('#waveZoom'); if (wz) wz.value = 1; const wzv = $('#waveZoomVal'); if (wzv) wzv.textContent = '1×'; }
   // Shortwave step 2/3: restore this song's saved look + text
   applyVideoSettings(song.videoSettings || {});
   if (!$('#vidTitle').value) $('#vidTitle').value = song.title || '';
@@ -2482,13 +2489,19 @@ $('#btnSkipFwd')?.addEventListener('click', () => Studio.seek((Studio.audio?.cur
 $('#speedSel')?.addEventListener('change', (e) => { if (Studio.audio) Studio.audio.playbackRate = Number(e.target.value); });
 $('#volSlider')?.addEventListener('input', (e) => { if (Studio.audio && !Studio.karaoke) Studio.audio.volume = Number(e.target.value) / 100; });
 
-/* Waveform ruler labels (evenly spaced clock times) */
+/* Waveform ruler labels follow the zoomed view window */
 function updateWaveRuler() {
   const el = $('#waveRuler');
   if (!el) return;
-  const dur = tlDur();
-  el.innerHTML = [0, 0.25, 0.5, 0.75, 1].map(f => `<span>${fmtClock(dur * f)}</span>`).join('');
+  const v = (typeof Studio.waveView === 'function') ? Studio.waveView() : { start: 0, dur: tlDur(), total: tlDur() };
+  el.innerHTML = [0, 0.25, 0.5, 0.75, 1].map(f => `<span>${fmtClock(v.start + v.dur * f)}</span>`).join('');
 }
+$('#waveZoom')?.addEventListener('input', (e) => {
+  const z = Number(e.target.value);
+  const lbl = $('#waveZoomVal'); if (lbl) lbl.textContent = z + '×';
+  Studio.setWaveZoom(z);
+  updateWaveRuler();
+});
 
 /* playback */
 $('#btnPlay').addEventListener('click', () => { if (Studio.isPlaying) Studio.pause(); else Studio.play(); });
@@ -2538,7 +2551,13 @@ Studio.onTimeUpdate = (ct) => {
   const mph = $('#miniTlPlayhead');
   if (mph && Studio.duration) mph.style.left = `${(ct / Studio.duration) * 100}%`;
   const wp = $('#wavePlayhead');
-  if (wp && Studio.duration) wp.style.left = `${(ct / Studio.duration) * 100}%`;
+  if (wp && Studio.duration) {
+    const wv = (typeof Studio.waveView === 'function') ? Studio.waveView() : { start: 0, dur: Studio.duration };
+    const wf = wv.dur ? (ct - wv.start) / wv.dur : 0;
+    wp.style.left = `${Math.max(0, Math.min(100, wf * 100))}%`;
+    wp.style.opacity = (wf < 0 || wf > 1) ? '0' : '1';
+    if (Studio.waveZoom > 1 && (wf < 0 || wf > 1)) updateWaveRuler();
+  }
   if (!seekScrubbing && Studio.duration) {
     seekSliderEl.value = Math.round((ct / Studio.duration) * 1000);
     $('#seekCur').textContent = fmtT(ct);

@@ -57,13 +57,40 @@ export const Studio = {
       }
     });
 
-    // click waveform to seek
+    // click waveform to seek (within the zoomed view window); drag waveform to pan when zoomed
     const seekTarget = this.waveCanvas || this.canvas;
     seekTarget.addEventListener('click', (e) => {
+      if (Date.now() - (this._waveDraggedAt || 0) < 350) return; // was a pan drag, not a tap
       const rect = seekTarget.getBoundingClientRect();
-      const x = e.clientX - rect.left;
-      this.seek((x / rect.width) * this.duration);
+      const frac = rect.width ? (e.clientX - rect.left) / rect.width : 0;
+      const v = this.waveView();
+      this.seek(v.start + frac * v.dur);
     });
+    if (this.waveCanvas) {
+      let pan = null;
+      this.waveCanvas.style.touchAction = 'pan-y';
+      this.waveCanvas.addEventListener('pointerdown', (e) => {
+        const v = this.waveView();
+        pan = { x0: e.clientX, viewStart: v.start, moved: false };
+        try { this.waveCanvas.setPointerCapture(e.pointerId); } catch (_) {}
+      });
+      this.waveCanvas.addEventListener('pointermove', (e) => {
+        if (!pan || this.waveZoom <= 1) return;
+        const rect = this.waveCanvas.getBoundingClientRect();
+        if (!rect.width) return;
+        const dxFrac = (e.clientX - pan.x0) / rect.width;
+        if (Math.abs(e.clientX - pan.x0) > 4) pan.moved = true;
+        const v = this.waveView();
+        this.waveViewStart = Math.max(0, Math.min(Math.max(0, v.total - v.dur), pan.viewStart - dxFrac * v.dur));
+        this.drawWaveform();
+      });
+      const endPan = () => {
+        if (pan && pan.moved) this._waveDraggedAt = Date.now();
+        pan = null;
+      };
+      this.waveCanvas.addEventListener('pointerup', endPan);
+      this.waveCanvas.addEventListener('pointercancel', endPan);
+    }
 
     // Kinemaster-style: drag the selected lyric on the preview to reposition it (dx, dy fractions).
     // touch-action stays pan-y (page scroll works) until a line is selected.
@@ -159,6 +186,7 @@ export const Studio = {
     if (!song.mp3Blob) throw new Error('No MP3 for this song');
     try { this.stop(); } catch (_) {}
     this.maxDuration = song.duration || 0;
+    this.waveZoom = 1; this.waveViewStart = 0;
     this.selectedLineId = null;
     this.undoStack = []; this.redoStack = []; this._suppressNextPush = false;
     this.onHistoryChange?.(false, false);
@@ -189,7 +217,7 @@ export const Studio = {
       this.decodedBuffer = buf;
       this.audioDuration = buf.duration;
       this.maxDuration = Math.max(this.maxDuration || 0, buf.duration || 0);
-      this.waveData = this.downsample(buf.getChannelData(0), 600);
+      this.waveData = this.downsample(buf.getChannelData(0), 4000);
     } else {
       // Fallback: pseudo-waveform so UI/playback still work; voice analysis unavailable
       this.decodedBuffer = null;
@@ -224,29 +252,63 @@ export const Studio = {
     return out;
   },
 
+  /* ---------- waveform zoom/pan window ---------- */
+  waveZoom: 1, waveViewStart: 0,
+  waveView() {
+    const total = this.duration || this.audioDuration || this.currentSong?.duration || this.maxDuration || 0;
+    const dur = total > 0 ? total / Math.max(1, this.waveZoom || 1) : 0;
+    let start = Math.max(0, Math.min(this.waveViewStart || 0, Math.max(0, total - dur)));
+    return { start, dur, total };
+  },
+  setWaveZoom(z) {
+    this.waveZoom = Math.max(1, Number(z) || 1);
+    // Keep the playhead visible when zooming
+    const ct = this.audio?.currentTime || 0;
+    const v = this.waveView();
+    if (ct < v.start || ct > v.start + v.dur) {
+      this.waveViewStart = Math.max(0, Math.min(ct - v.dur / 2, Math.max(0, v.total - v.dur)));
+    }
+    this.drawWaveform();
+  },
+  followWavePlayhead() {
+    if (this.waveZoom <= 1) return;
+    const ct = this.audio?.currentTime || 0;
+    const v = this.waveView();
+    if (ct < v.start || ct > v.start + v.dur) {
+      this.waveViewStart = Math.max(0, Math.min(ct - v.dur / 2, Math.max(0, v.total - v.dur)));
+    }
+  },
+
   drawWaveform() {
     const ctx = this.waveCtx || this.ctx;
     if (!ctx || !this.waveData) return;
     const w = this.waveCtx ? this.waveW : this.width, h = this.waveCtx ? this.waveH : this.height;
     if (!w || !h) return;
     ctx.clearRect(0, 0, w, h);
+    const data = this.waveData, n = data.length;
+    const v = this.waveView();
+    const total = v.total || 1;
+    const i0 = Math.max(0, Math.min(n - 1, Math.floor((v.start / total) * n)));
+    const i1 = Math.max(i0 + 1, Math.min(n, Math.ceil(((v.start + v.dur) / total) * n)));
     ctx.strokeStyle = '#4f46e5';
     ctx.lineWidth = 1.4;
     ctx.beginPath();
-    const step = w / Math.max(1, this.waveData.length);
+    const step = w / Math.max(1, i1 - i0);
     const mid = h / 2;
-    for (let i = 0; i < this.waveData.length; i++) {
-      const v = this.waveData[i] * (mid - 6);
-      const x = i * step + step / 2;
-      if (i === 0) ctx.moveTo(x, mid - v);
-      else ctx.lineTo(x, mid - v);
-      ctx.lineTo(x, mid + v);
+    for (let i = i0; i < i1; i++) {
+      const val = data[i] * (mid - 6);
+      const x = (i - i0) * step + step / 2;
+      if (i === i0) ctx.moveTo(x, mid - val);
+      else ctx.lineTo(x, mid - val);
+      ctx.lineTo(x, mid + val);
     }
     ctx.stroke();
-    if (this.duration && this.audio) {
-      const px = (this.audio.currentTime / this.duration) * w;
-      ctx.strokeStyle = '#9b86ff'; ctx.lineWidth = 2.4;
-      ctx.beginPath(); ctx.moveTo(px, 0); ctx.lineTo(px, h); ctx.stroke();
+    if (this.duration && this.audio && v.dur > 0) {
+      const px = ((this.audio.currentTime - v.start) / v.dur) * w;
+      if (px >= 0 && px <= w) {
+        ctx.strokeStyle = '#9b86ff'; ctx.lineWidth = 2.4;
+        ctx.beginPath(); ctx.moveTo(px, 0); ctx.lineTo(px, h); ctx.stroke();
+      }
     }
   },
 
@@ -382,6 +444,7 @@ export const Studio = {
   },
   tick() {
     if (!this.isPlaying) return;
+    this.followWavePlayhead();
     this.drawPlayhead();
     this.drawPreview();
     this.drawWaveform();
