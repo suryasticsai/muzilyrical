@@ -329,7 +329,8 @@ export function drawVideoFrame(ctx, o) {
       const totalChars = line.text.length || 1;
       let x = (w - totalEff) / 2 + ox, charsBefore = 0;
       words.forEach((wd, wi) => {
-        const wStart = line.start + (charsBefore / totalChars) * lineDur;
+        const stamped = line.words && line.words[wi] && line.words[wi].t != null;
+        const wStart = stamped ? line.words[wi].t : line.start + (charsBefore / totalChars) * lineDur;
         const sung = t >= wStart;
         ctx.font = font(effFs);
         ctx.fillStyle = sung ? color : 'rgba(255,255,255,0.45)';

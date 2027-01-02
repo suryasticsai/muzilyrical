@@ -505,6 +505,7 @@ export const Studio = {
       kind: l.kind || 'lyric',
       dx: l.dx || 0,
       dy: l.dy || 0,
+      words: l.words ? l.words.map(w => ({ ...w })) : undefined,
       start: Math.max(0, l.start || 0),
       end: l.end != null ? l.end : (l.start || 0) + 4
     }));

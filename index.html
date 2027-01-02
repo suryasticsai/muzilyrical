@@ -187,6 +187,7 @@
 
     <div class="studio-grid">
       <div class="section studio-left" style="padding:0; display:flex; flex-direction:column; gap:10px">
+        <div class="preview-head"><span>● Live preview</span><span id="previewState" class="preview-state">Paused</span></div>
         <div class="preview-wrap" id="previewWrap" style="--r:16/9">
           <canvas id="stage"></canvas>
           <div id="playhead"></div>
@@ -204,12 +205,21 @@
           <button class="btn" id="btnStop">⏹ Stop</button>
           <button class="btn" id="btnUndo" disabled title="Undo (Ctrl+Z)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h9a7 7 0 017 7v1"/></svg>Undo</button>
           <button class="btn" id="btnRedo" disabled title="Redo (Ctrl+Shift+Z)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5"/><path d="M20 9h-9a7 7 0 00-7 7v1"/></svg>Redo</button>
+          <button class="btn" id="btnSkipBack" title="Back 5 seconds">−5s</button>
+          <button class="btn" id="btnSkipFwd" title="Forward 5 seconds">+5s</button>
+          <select id="speedSel" style="width:auto" aria-label="Playback speed">
+            <option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option>
+            <option value="1.25">1.25×</option><option value="1.5">1.5×</option>
+          </select>
+          <span class="small">Vol</span>
+          <input type="range" id="volSlider" min="0" max="100" value="100" style="width:90px" aria-label="Volume">
           <span class="timechip" id="timeChip">0:00 / 0:00</span>
         </div>
         <div class="wave-wrap">
           <canvas id="waveCanvas"></canvas>
           <div id="wavePlayhead"></div>
         </div>
+        <div class="wave-ruler" id="waveRuler"><span>0:00.00</span><span>0:00.00</span><span>0:00.00</span><span>0:00.00</span><span>0:00.00</span></div>
         <div class="timeline-tools-row">
           <button class="btn small tl-transport" id="tlStart" title="Go to start">|◀</button>
           <button class="btn small tl-transport" id="tlPrev" title="Previous line">◀</button>
@@ -224,6 +234,16 @@
         </div>
         <div id="syncTimeline" class="sync-timeline" tabindex="0" aria-label="Caption timeline. Arrow keys nudge selected clip."><div id="syncInner"><div id="syncRuler"></div><div id="syncPlayhead"></div><div id="syncPlayheadTime"></div><div id="syncDragTip" style="display:none"></div></div></div>
         <p class="small hint" style="margin:0">Kinemaster-style timeline: clips show start–end time. Drag a clip left/right to re-time it (snaps to playhead &amp; neighbours), drag its edges to trim, tap a clip to select + play. Selected lyric gets a teal box on the preview — drag it there to move the words.</p>
+        <div class="timestamp-card">
+          <div class="timestamp-head"><span>Timestamping</span>
+            <div class="seg-toggle"><button class="btn small seg-btn" id="modeWord">Word</button><button class="btn small seg-btn active" id="modeLine">Line</button></div>
+          </div>
+          <div class="next-stamp">
+            <div class="next-stamp-label"><span id="nextStampLabel">NEXT LINE</span><span id="nextStampIdx"></span></div>
+            <div id="nextStampText" class="next-stamp-text">Load a song &amp; auto-sync lyrics first</div>
+          </div>
+          <p class="small hint" style="margin:6px 0 0">Press the big <b>Stamp</b> bar below, then tap it again each time the next word/line is sung. One listen times everything.</p>
+        </div>
         <div class="ctrl-row">
           <button class="btn" id="btnCaptureTime">⏺ Set line time from playhead</button>
         </div>
@@ -570,6 +590,13 @@
 <div id="notify-container" style="position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:2000;display:flex;flex-direction:column;gap:8px;pointer-events:none"></div>
 <div class="toast" id="toast"></div>
 
+<!-- Fixed stamp bar (Studio tab): Play | Stamp next… | Undo -->
+<div id="stampBar" style="display:none">
+  <button class="btn stamp-side" id="stampPlay">▶<span>Play</span></button>
+  <button class="btn primary stamp-main" id="btnStamp"><svg class="ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 2L4.5 13.5H11L9.5 22 19 10h-6.5L13 2z"/></svg><span class="stamp-main-text"><span id="stampLabel">Stamp next line</span><small id="stampSub">tap as each line is sung</small></span></button>
+  <button class="btn stamp-side" id="stampUndo">↩<span>Undo</span></button>
+</div>
+
 <!-- Floating mini-player: mini-timeline on top, streaming text + controls below (drag ⠿ to park anywhere) -->
 <div id="miniPlayer">
   <span id="miniGrip" title="Drag to move player">⠿</span>
@@ -624,6 +651,7 @@ import { getSunoApiKey, setSunoApiKey, testSunoApiKey } from './js/sunoapi.js';
 import { getStoredGhToken, setStoredGhToken, commitVideoToRepo } from './js/github.js';
 
 const ICON = {
+  copy: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 012-2h9"/></svg>',
   download: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0l-4-4m4 4l4-4"/><path d="M4 17v2a1 1 0 001 1h14a1 1 0 001-1v-2"/></svg>',
   upload: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V5m0 0L8 9m4-4l4 4"/><path d="M4 17v2a1 1 0 001 1h14a1 1 0 001-1v-2"/></svg>',
   note: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l10-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg>'
@@ -1323,6 +1351,7 @@ async function loadSongIntoStudio(song) {
   const dur = (Studio.duration && isFinite(Studio.duration)) ? Studio.duration : (song.duration || 0);
   if (dur && !song.duration) { song.duration = dur; updateSong(song.id, { duration: dur }).catch(() => {}); }
   $('#seekDur').textContent = fmtT(dur); $('#seekCur').textContent = fmtT(0);
+  if (typeof updateWaveRuler === 'function') updateWaveRuler();
   if (seekSliderEl) seekSliderEl.value = 0;
   // Shortwave step 2/3: restore this song's saved look + text
   applyVideoSettings(song.videoSettings || {});
@@ -1737,7 +1766,7 @@ function renderEditBlocks(lines, activeIdx) {
     const row = document.createElement('div');
     row.className = 'edit-block-row' + (b.id === window.__selectedLineId__ ? ' selected' : '') + (displayIndex === activeIdx ? ' active' : '');
     row.dataset.id = b.id;
-    row.innerHTML = `<div class="move-cell"><button type="button" class="move-btn" data-move="-1" title="Move up" aria-label="Move line ${n} up"${displayIndex === 0 ? ' disabled' : ''}>▲</button><strong class="move-grip" title="Drag to move this line">${n}</strong><button type="button" class="move-btn" data-move="1" title="Move down" aria-label="Move line ${n} down"${displayIndex === sorted.length - 1 ? ' disabled' : ''}>▼</button></div><textarea aria-label="Text of line ${n}">${escapeHtml(b.text)}</textarea><input class="edit-start" type="text" inputmode="decimal" autocomplete="off" aria-label="Start time of line ${n}" value="${fmtClock(b.start)}"><input class="edit-end" type="text" inputmode="decimal" autocomplete="off" aria-label="End time of line ${n}" value="${fmtClock(b.end)}"><button type="button" class="btn small edit-play col-play" data-id="${b.id}" title="Play from here" aria-label="Play line ${n}">▶</button><button type="button" class="btn small danger edit-del" data-id="${b.id}" title="Delete line" aria-label="Delete line ${n}">✕</button>`;
+    row.innerHTML = `<div class="edit-top"><div class="move-cell"><button type="button" class="move-btn" data-move="-1" title="Move up" aria-label="Move line ${n} up"${displayIndex === 0 ? ' disabled' : ''}>▲</button><strong class="move-grip" title="Drag to move this line">${n}</strong><button type="button" class="move-btn" data-move="1" title="Move down" aria-label="Move line ${n} down"${displayIndex === sorted.length - 1 ? ' disabled' : ''}>▼</button></div><textarea aria-label="Text of line ${n}">${escapeHtml(b.text)}</textarea><div class="edit-actions"><button type="button" class="btn small edit-copy" data-id="${b.id}" title="Copy line" aria-label="Copy line ${n}">${ICON.copy}</button><button type="button" class="btn small edit-play" data-id="${b.id}" title="Play from here" aria-label="Play line ${n}">▶</button><button type="button" class="btn small danger edit-del" data-id="${b.id}" title="Delete line" aria-label="Delete line ${n}">✕</button></div></div><div class="edit-times"><span class="edit-num">${String(n).padStart(2, '0')}</span><label>Start <input class="edit-start" type="text" inputmode="decimal" autocomplete="off" aria-label="Start time of line ${n}" value="${fmtClock(b.start)}"></label><span class="edit-arrow">→</span><label>End <input class="edit-end" type="text" inputmode="decimal" autocomplete="off" aria-label="End time of line ${n}" value="${fmtClock(b.end)}"></label><span class="edit-dur">${(b.end - b.start).toFixed(1)}s</span></div>`;
     const [textInput, startInput, endInput] = row.querySelectorAll('textarea, input');
     row.addEventListener('click', (ev) => {
       if (ev.target.closest('textarea, input, button, .move-grip')) return;
@@ -1754,6 +1783,11 @@ function renderEditBlocks(lines, activeIdx) {
       selectLine(b.id);
       Studio.seek(b.start);
       Studio.play();
+    });
+    const copyBtn = row.querySelector('.edit-copy');
+    if (copyBtn) copyBtn.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      navigator.clipboard.writeText(b.text).then(() => notify('Line copied.', 'success', true)).catch(() => notify('⚠️ Clipboard blocked by browser.', 'warn', true));
     });
     const delBtn = row.querySelector('.edit-del');
     if (delBtn) delBtn.addEventListener('click', (ev) => {
@@ -1852,6 +1886,7 @@ function renderLyricEditorByLines(lines, activeIdx) {
   renderSyncTimeline(lines);
   renderMiniTimeline();
   if (typeof syncLyricPosSliders === 'function') syncLyricPosSliders();
+  if (typeof updateStampUI === 'function') updateStampUI();
 }
 
 $('#btnAddLine').addEventListener('click', () => {
@@ -2359,6 +2394,102 @@ $('#aiToggle')?.addEventListener('change', (e) => {
   notify(e.target.checked ? 'AI features ON (RAGina polish + voice-detected sync).' : 'AI features OFF — even spacing and manual timing only. RAGina chat (✨ button) stays available.', 'info', true);
 });
 
+/* ---------- Timestamping (Word/Line stamping, Lyrics Studio style) ---------- */
+let stampPref = 'line', stampSession = null;
+function lyricOnlySorted() { return [...Studio.lines].sort((a, b) => a.start - b.start).filter(l => l.kind !== 'music'); }
+function ensureStampWords(line) {
+  if (!line.words || !line.words.length) line.words = line.text.split(/\s+/).filter(Boolean).map(w => ({ w, t: null }));
+}
+function updateStampUI() {
+  const label = $('#stampLabel'), sub = $('#stampSub'), nt = $('#nextStampText'), nl = $('#nextStampLabel'), ni = $('#nextStampIdx');
+  if (!label) return;
+  const lyrics = lyricOnlySorted();
+  if (!stampSession) {
+    const first = lyrics[0];
+    const firstWord = first ? (first.text.split(/\s+/).filter(Boolean)[0] || '') : '';
+    label.textContent = stampPref === 'word' ? 'Stamp next word' : 'Stamp next line';
+    if (sub) sub.textContent = stampPref === 'word' ? (firstWord || 'tap as each word is sung') : 'tap as each line is sung';
+    if (nl) nl.textContent = stampPref === 'word' ? 'NEXT WORD' : 'NEXT LINE';
+    if (nt) nt.textContent = first ? (stampPref === 'word' ? firstWord : first.text) : 'Load a song & auto-sync lyrics first';
+    if (ni) ni.textContent = first ? `Line ${[...Studio.lines].sort((a, b) => a.start - b.start).indexOf(first) + 1}` : '';
+    return;
+  }
+  const line = lyrics[stampSession.lineIdx];
+  if (!line) { endStampSession(true); return; }
+  ensureStampWords(line);
+  const word = line.words[stampSession.wordIdx]?.w || '';
+  label.textContent = stampSession.mode === 'word' ? 'Stamp next word' : 'Stamp next line';
+  if (sub) sub.textContent = stampSession.mode === 'word' ? word : line.text.slice(0, 48);
+  if (nl) nl.textContent = stampSession.mode === 'word' ? 'NEXT WORD' : 'NEXT LINE';
+  if (nt) nt.textContent = stampSession.mode === 'word' ? word : line.text;
+  if (ni) ni.textContent = `Line ${[...Studio.lines].sort((a, b) => a.start - b.start).indexOf(line) + 1}`;
+}
+function endStampSession(done) {
+  stampSession = null;
+  Studio._suppressNextPush = false;
+  updateStampUI();
+  if (done) notify('Timestamping finished — every line stamped and saved.', 'success', true);
+}
+$('#modeWord')?.addEventListener('click', () => { stampPref = 'word'; $('#modeWord').classList.add('active'); $('#modeLine').classList.remove('active'); updateStampUI(); });
+$('#modeLine')?.addEventListener('click', () => { stampPref = 'line'; $('#modeLine').classList.add('active'); $('#modeWord').classList.remove('active'); updateStampUI(); });
+$('#btnStamp')?.addEventListener('click', () => {
+  if (!Studio.lines.length) { notify('⚠️ No lyric lines yet — paste lyrics and Auto-sync first, then stamp.', 'warn', true); return; }
+  if (!stampSession) {
+    Studio.commitHistory(); // one undo step for the whole stamping session
+    stampSession = { mode: stampPref, lineIdx: 0, wordIdx: 0 };
+    const first = lyricOnlySorted()[0];
+    if (first && stampSession.mode === 'word') ensureStampWords(first);
+    Studio.seek(0); Studio.play();
+    notify('Stamping started — tap the big button each time the next ' + (stampSession.mode === 'word' ? 'word' : 'line') + ' is sung.', 'info', true);
+    updateStampUI();
+    return;
+  }
+  const now = Studio.audio?.currentTime || 0;
+  const line = lyricOnlySorted()[stampSession.lineIdx];
+  if (!line) { endStampSession(true); return; }
+  if (stampSession.mode === 'word') {
+    ensureStampWords(line);
+    if (stampSession.wordIdx >= line.words.length) { stampSession.lineIdx++; stampSession.wordIdx = 0; updateStampUI(); return; }
+    line.words[stampSession.wordIdx].t = now;
+    if (stampSession.wordIdx === 0) line.start = now;
+    line.end = Math.max(line.end || 0, now + 0.3);
+    stampSession.wordIdx++;
+    if (stampSession.wordIdx >= line.words.length) {
+      line.end = now + 0.4;
+      stampSession.lineIdx++; stampSession.wordIdx = 0;
+      const nl2 = lyricOnlySorted()[stampSession.lineIdx];
+      if (nl2) ensureStampWords(nl2);
+    }
+  } else {
+    const lyrics = lyricOnlySorted();
+    const prev = lyrics[stampSession.lineIdx - 1];
+    if (prev) prev.end = now;
+    line.start = now;
+    line.end = Math.max(line.end || 0, now + 1);
+    stampSession.lineIdx++;
+  }
+  Studio.saveLines();
+  renderLyricEditorByLines(Studio.lines, Studio.lines.indexOf(line));
+  Studio.drawPreview();
+  updateStampUI();
+});
+$('#stampPlay')?.addEventListener('click', () => { if (Studio.isPlaying) Studio.pause(); else Studio.play(); });
+$('#stampUndo')?.addEventListener('click', () => Studio.undo());
+
+/* Transport extras: skip ±5s, speed, volume */
+$('#btnSkipBack')?.addEventListener('click', () => Studio.seek(Math.max(0, (Studio.audio?.currentTime || 0) - 5)));
+$('#btnSkipFwd')?.addEventListener('click', () => Studio.seek((Studio.audio?.currentTime || 0) + 5));
+$('#speedSel')?.addEventListener('change', (e) => { if (Studio.audio) Studio.audio.playbackRate = Number(e.target.value); });
+$('#volSlider')?.addEventListener('input', (e) => { if (Studio.audio && !Studio.karaoke) Studio.audio.volume = Number(e.target.value) / 100; });
+
+/* Waveform ruler labels (evenly spaced clock times) */
+function updateWaveRuler() {
+  const el = $('#waveRuler');
+  if (!el) return;
+  const dur = tlDur();
+  el.innerHTML = [0, 0.25, 0.5, 0.75, 1].map(f => `<span>${fmtClock(dur * f)}</span>`).join('');
+}
+
 /* playback */
 $('#btnPlay').addEventListener('click', () => { if (Studio.isPlaying) Studio.pause(); else Studio.play(); });
 $('#btnPause').addEventListener('click', () => Studio.pause());
@@ -2386,6 +2517,9 @@ Studio.onPlayState = (playing) => {
   $('#btnPlay').innerHTML = playing ? '❚❚ Pause' : '▶ Play';
   const mp = $('#miniPlay'); if (mp) mp.textContent = playing ? '❚❚' : '▶';
   const tp = $('#tlPlay'); if (tp) tp.textContent = playing ? '❚❚ Pause' : '▶ Play';
+  const sp = $('#stampPlay'); if (sp) sp.innerHTML = playing ? '❚❚<span>Pause</span>' : '▶<span>Play</span>';
+  const ps = $('#previewState');
+  if (ps) { ps.textContent = playing ? 'Playing' : 'Paused'; ps.classList.toggle('playing', playing); }
 };
 Studio.onGlobalPosChange = (dx, dy) => {
   const gx = $('#globalPosX'), gy = $('#globalPosY');
@@ -2685,6 +2819,8 @@ function switchTab(name) {
   document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === name));
   document.querySelectorAll('.tabpanel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + name));
   if (name !== 'studio') $('#miniPlayer')?.classList.remove('show');
+  const sb = $('#stampBar');
+  if (sb) sb.classList.toggle('show', name === 'studio');
   if (name === 'library') renderLibrary();
   if (name === 'studio') { try { Studio.resize(); } catch (_) {} }
   window.scrollTo({ top: 0, behavior: 'smooth' });

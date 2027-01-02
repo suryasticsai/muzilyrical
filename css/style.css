@@ -318,6 +318,39 @@ input[type="range"] { padding: 0; accent-color: var(--accent); }
 #stage { touch-action: pan-y; }
 #waveCanvas { touch-action: pan-y; }
 
+/* Preview head + waveform ruler + timestamping card */
+.preview-head { display: flex; justify-content: space-between; align-items: center; font-size: 0.85rem; font-weight: 700; color: var(--text); }
+.preview-state { font-size: 0.72rem; color: var(--text-muted); font-weight: 600; display: inline-flex; align-items: center; gap: 5px; }
+.preview-state::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--text-muted); display: inline-block; }
+.preview-state.playing::before { background: var(--success); box-shadow: 0 0 8px var(--success); }
+.wave-ruler { display: flex; justify-content: space-between; font-family: ui-monospace, monospace; font-size: 0.62rem; color: var(--text-muted); padding: 2px 2px 0; margin-top: -4px; }
+.timestamp-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
+.timestamp-head { display: flex; justify-content: space-between; align-items: center; font-weight: 700; margin-bottom: 8px; }
+.seg-toggle { display: flex; background: var(--bg); border: 1px solid var(--border); border-radius: 999px; padding: 3px; gap: 3px; }
+.seg-btn { border: none; background: transparent; border-radius: 999px; padding: 6px 16px; min-height: 34px; }
+.seg-btn.active { background: var(--accent); color: #fff; }
+.next-stamp { border-left: 3px solid var(--accent); background: var(--surface-2); border-radius: 0 10px 10px 0; padding: 10px 12px; }
+.next-stamp-label { display: flex; justify-content: space-between; font-size: 0.68rem; letter-spacing: 0.08em; color: var(--text-muted); font-weight: 700; }
+.next-stamp-label span:last-child { color: var(--accent-hover); letter-spacing: 0; }
+.next-stamp-text { font-size: 1.05rem; font-weight: 700; margin-top: 4px; word-break: break-word; }
+
+/* Fixed stamp bar (Studio tab) */
+#stampBar {
+  position: fixed; left: 10px; right: 10px; bottom: 10px; z-index: 850;
+  display: none; gap: 8px; align-items: stretch;
+}
+#stampBar.show { display: flex; }
+.stamp-side { flex: 0 0 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 1.05rem; min-height: 58px; }
+.stamp-side span { font-size: 0.68rem; }
+.stamp-main { flex: 1; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 58px; font-size: 1rem; }
+.stamp-main .ic { width: 22px; height: 22px; margin: 0; }
+.stamp-main-text { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.15; }
+.stamp-main-text small { font-size: 0.72rem; font-weight: 500; opacity: 0.85; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body { padding-bottom: 78px; }
+
+/* Mini-player sits above the stamp bar by default */
+#miniPlayer { bottom: 82px; }
+
 /* Panel tabs (Lyrics Studio style) */
 .rp-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
 .rp-tab { flex: 1 1 auto; }
@@ -327,12 +360,27 @@ input[type="range"] { padding: 0; accent-color: var(--accent); }
 
 /* Edit-lines table (Lyrics Studio style) */
 .edit-block-list { display: flex; flex-direction: column; gap: 6px; }
-.list-head { display: grid; grid-template-columns: 54px 1fr 96px 96px 42px 34px; gap: 6px; font-size: 0.68rem; color: var(--text-muted); padding: 0 6px; font-weight: 700; }
-.edit-block-row { display: grid; grid-template-columns: 54px 1fr 96px 96px 42px 34px; gap: 6px; align-items: stretch; background: var(--surface-2); border: 1px solid #242836; border-radius: 10px; padding: 6px; cursor: pointer; }
+/* Edit-lines rows: Row 1 number+text+actions, Row 2 start→end (wide full column) */
+.edit-block-list { display: flex; flex-direction: column; gap: 8px; }
+.list-head { display: none; }
+.edit-block-row { display: flex; flex-direction: column; gap: 6px; background: var(--surface-2); border: 1px solid #242836; border-radius: 12px; padding: 10px; cursor: pointer; }
 .edit-block-row.selected { border-color: #2dd4bf; box-shadow: 0 0 0 1px rgba(45,212,191,0.5); }
 .edit-block-row.active { outline: 2px solid var(--accent); }
 .edit-block-row.dragging { opacity: 0.9; box-shadow: var(--shadow); }
-.edit-block-row textarea { min-height: 46px; resize: vertical; }
+.edit-top { display: flex; gap: 8px; align-items: flex-start; }
+.edit-top textarea { flex: 1; min-height: 48px; font-size: 1rem; }
+.edit-actions { display: flex; gap: 4px; flex: none; }
+.edit-actions .btn { padding: 6px 9px; min-height: 36px; }
+.edit-times { display: flex; gap: 8px; align-items: center; padding-left: 40px; flex-wrap: wrap; }
+.edit-times label { display: flex; gap: 6px; align-items: center; color: var(--text-muted); font-size: 0.72rem; margin: 0; }
+.edit-times input { width: 104px; font-family: ui-monospace, monospace; }
+.edit-num { font-weight: 800; color: var(--accent-hover); font-family: ui-monospace, monospace; min-width: 26px; }
+.edit-arrow { color: var(--text-muted); }
+.edit-dur { margin-left: auto; font-size: 0.72rem; color: var(--text-muted); font-family: ui-monospace, monospace; }
+.edit-block-row.selected { border-color: #2dd4bf; box-shadow: 0 0 0 1px rgba(45,212,191,0.5); }
+.edit-block-row.active { outline: 2px solid var(--accent); }
+.edit-block-row.dragging { opacity: 0.9; box-shadow: var(--shadow); }
+.edit-block-row textarea { min-height: 48px; resize: vertical; }
 .move-cell { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
 .move-btn { background: transparent; border: none; color: var(--text-muted); cursor: pointer; font-size: 0.65rem; padding: 2px 8px; line-height: 1; }
 .move-btn:hover:not(:disabled) { color: var(--accent-hover); }
@@ -354,7 +402,8 @@ input[type="range"] { padding: 0; accent-color: var(--accent); }
 .timeline-tools-row input[type="range"] { width: 110px; }
 
 @media (max-width: 560px) {
-  .edit-block-row, .list-head { grid-template-columns: 46px 1fr 78px 78px 38px 32px; }
+  .edit-top textarea { font-size: 16px; }
+  .edit-times { padding-left: 0; }
 }
 
 /* Sticky preview column (desktop) + mini-player bar (when scrolled away) */
